@@ -31,7 +31,18 @@
 #
 # STATUS: first run 2026-12-06 (run 47612830448) FAILED — secret missing
 # (by design) and `aarch64-none-elf-gcc` not on PATH / DEVKITA64 unset
-# in the container (both fixed in this revision). Do not claim it
+# in the container (both fixed in commit 2960ac0). Second run
+# (47613272257) FAILED in both jobs: switch-build failed at "Download
+# GB Recompiled" because the tarball extracts to
+# `gb-recompiled-linux/gbrecomp`, not `gbrecomp` at the top level
+# (fixed here); host-tests failed with 6 failures + 3 errors —
+# `specs/README.md` and `assets/README.md` were missing from the repo
+# (both added in this commit), PIL missing (pillow installed here),
+# patch-script check needs the generated project (generated here
+# before the tests), and the 2P link-transport tests
+# (TestLinkTransportSocketsTwoProcesses + TestLinkTransportHost
+# setUpClass) fail identically on a local run — pre-existing
+# code/test issue in src/switch/link, NOT fixed here. Do not claim CI
 # passes until a green run exists. Known first-run risks are marked
 # TODO below.
 #
@@ -54,18 +65,22 @@ on:
   push:
     # No branch filter: the repo has no remote/default branch yet
     # (2026-12-06). Tighten to branches: [ main ] once it exists.
+    # specs/** and assets/** are included because host tests read
+    # specs/README.md and assets/README.md.
     paths:
       - 'src/switch/**'
       - 'tools/**'
       - 'tests/**'
-      - 'specs/SPEC-010-build-libnx.md'
+      - 'specs/**'
+      - 'assets/**'
       - '.github/workflows/switch.yml'
   pull_request:
     paths:
       - 'src/switch/**'
       - 'tools/**'
       - 'tests/**'
-      - 'specs/SPEC-010-build-libnx.md'
+      - 'specs/**'
+      - 'assets/**'
       - '.github/workflows/switch.yml'
   workflow_dispatch:
 
@@ -82,6 +97,9 @@ env:
   # Tarball SHA-256 verified locally 2026-12-06 against the copy in
   # build/gbrecomp-release/ (gitignored). The extracted `gbrecomp`
   # binary SHA-256 is also pinned and checked after extraction.
+  # Tarball layout (verified 2026-12-06): the binary lives at
+  # `gb-recompiled-linux/gbrecomp` inside the tarball, NOT at the
+  # top level — the download steps below must use that path.
   GBRECOMP_VERSION: '0.1.0'
   GBRECOMP_TARBALL_SHA256: 'b77fbf8913a9dd770097df81e8e0f84cf2e0d9e3a44dc1a1ee4d1846c5035535'
   GBRECOMP_BINARY_SHA256: '24b39138c711b0c00c30593df9577c5629bb70b024c762c514049b408823e55e'
@@ -132,6 +150,31 @@ jobs:
 
       - name: Verify ROM identity (SPEC-001)
         run: python3 tools/check_rom.py "$ROM_PATH"
+
+      # tests/unit/test_border_switch.py imports PIL at module level;
+      # the runner image does not ship Pillow (run 47613272257).
+      - name: Install test dependency (Pillow)
+        run: python3 -m pip install --disable-pip-version-check pillow
+
+      # The patch-script check test (tests/test_link_transport.py)
+      # requires the generated project at build/generated-tetrisdx-4000,
+      # which exists locally but is gitignored. Generate it here the
+      # same way the switch-build job does (tarball layout:
+      # gb-recompiled-linux/gbrecomp — see env comment above).
+      - name: Download GB Recompiled v0.1.0
+        run: |
+          curl -fsSL -o /tmp/gb-recompiled-linux-x64.tar.gz \
+            "https://github.com/arcanite24/gb-recompiled/releases/download/v${GBRECOMP_VERSION}/gb-recompiled-linux-x64.tar.gz"
+          echo "${GBRECOMP_TARBALL_SHA256}  /tmp/gb-recompiled-linux-x64.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/gbrecomp
+          tar -xzf /tmp/gb-recompiled-linux-x64.tar.gz -C /tmp/gbrecomp
+          echo "${GBRECOMP_BINARY_SHA256}  /tmp/gbrecomp/gb-recompiled-linux/gbrecomp" | sha256sum -c -
+
+      - name: Generate project with gbrecomp
+        run: |
+          /tmp/gbrecomp/gb-recompiled-linux/gbrecomp "$ROM_PATH" \
+            -o build/generated-tetrisdx-4000 \
+            --add-entry-point 4:4000
 
       - name: Run host test suite
         run: python3 tools/run_tests.py
@@ -209,8 +252,8 @@ jobs:
           echo "${GBRECOMP_TARBALL_SHA256}  /tmp/gb-recompiled-linux-x64.tar.gz" | sha256sum -c -
           mkdir -p /tmp/gbrecomp
           tar -xzf /tmp/gb-recompiled-linux-x64.tar.gz -C /tmp/gbrecomp
-          echo "${GBRECOMP_BINARY_SHA256}  /tmp/gbrecomp/gbrecomp" | sha256sum -c -
-          /tmp/gbrecomp/gbrecomp --version
+          echo "${GBRECOMP_BINARY_SHA256}  /tmp/gbrecomp/gb-recompiled-linux/gbrecomp" | sha256sum -c -
+          /tmp/gbrecomp/gb-recompiled-linux/gbrecomp --version
 
       # Regenerates build/generated-tetrisdx-4000 from the verified ROM.
       # --add-entry-point 4:4000 is required (SPEC-003: fallbacks 131 -> 0).
@@ -221,7 +264,7 @@ jobs:
       # tree matches the local one (same file list / metadata ROM hash).
       - name: Generate project with gbrecomp
         run: |
-          /tmp/gbrecomp/gbrecomp "$ROM_PATH" \
+          /tmp/gbrecomp/gb-recompiled-linux/gbrecomp "$ROM_PATH" \
             -o build/generated-tetrisdx-4000 \
             --add-entry-point 4:4000
           ls build/generated-tetrisdx-4000 | head -20
