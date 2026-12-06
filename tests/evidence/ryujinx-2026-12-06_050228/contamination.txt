@@ -1,0 +1,6 @@
+FAIL: header da ROM 0x100-0x14F (logo Nintendo + TETRIS DX) encontrado no NRO (offset 0x68, 80 bytes)
+PASS: primeiros 256 bytes da ROM (entry point GB) ausente do NRO
+PASS: bytes 0x150-0x400 da ROM (código inicial GB) ausente do NRO
+PASS: SHA-256 da ROM como texto ASCII ausente do NRO
+PASS: SHA-256 da ROM como texto ASCII (maiúsculo) ausente do NRO
+PASS: MD5 da ROM como texto ASCII ausente do NRO

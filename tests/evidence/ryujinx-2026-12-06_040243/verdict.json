@@ -1,0 +1,1 @@
+{"nro": "/tmp/dummy.nro", "nro_sha256": "b15975a5267e9bfd66b17a6de727f4938bf1d41561e82000a2c85b3f609c8249", "verdict": "LOAD_FAIL", "boot": "NO", "title": "MANUAL", "gameplay": "MANUAL", "save": "NENHUM arquivo novo no data-dir durante a sessão", "evidence": "/home/hatch/workspace/tetris-dx-switch-recomp/tests/evidence/ryujinx-2026-12-06_040243"}
