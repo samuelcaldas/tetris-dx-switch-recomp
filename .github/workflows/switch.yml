@@ -379,39 +379,17 @@ jobs:
           ls -l build/switch/build/tetrisdx.nro build/switch/build/tetrisdx.nacp
           sha256sum build/switch/build/tetrisdx.nro
 
-      # Contamination check (same patterns as tools/ryujinx_test.sh,
-      # but ROM-independent: it uses only the pinned hashes and the
-      # Nintendo logo prefix bytes, so it cannot leak the ROM itself):
-      #   - 16-byte Nintendo logo prefix (ROM offset 0x104)
-      #   - SHA-256 / MD5 of the ROM as ASCII hex (either case)
+      # Contamination check: tools/check_rom_leak.py searches the NRO
+      # for 16 pinned 32-byte slices of real game data from the
+      # verified ROM. It deliberately does NOT search for the
+      # Nintendo logo prefix or the ROM SHA-256/MD5 as ASCII:
+      # both are legitimate constants in a clean build (logo in
+      # the gbrecomp runtime, SHA hex in rom_verify.h).
       # The title string "TETRIS DX" alone is NOT checked: the NACP
-      # legitimately carries it. Any hit fails the job.
+      # legitimately carries it. Any slice hit fails the job.
       - name: Check NRO for embedded ROM bytes
         run: |
-          python3 - build/switch/build/tetrisdx.nro <<'PYEOF'
-          import sys
-          nro_path = sys.argv[1]
-          ROM_SHA256 = "d349dc93423c6abcd775d3b6a8797df715a44a42ec837afb21bf17ae43b40a9e"
-          ROM_MD5 = "65973d7a1446346294f8ca9d2d1b7e66"
-          # Nintendo logo prefix, ROM offset 0x104 (same as the CMake
-          # post-build check and tools/patch_switch_project.py).
-          LOGO_PREFIX = bytes.fromhex("ceed6666cc0d000b03730083000c000d")
-          data = open(nro_path, "rb").read()
-          failed = False
-          for name, pattern in [
-              ("Nintendo logo prefix (ROM 0x104)", LOGO_PREFIX),
-              ("ROM SHA-256 as ASCII", ROM_SHA256.encode()),
-              ("ROM SHA-256 as ASCII (upper)", ROM_SHA256.upper().encode()),
-              ("ROM MD5 as ASCII", ROM_MD5.encode()),
-          ]:
-              idx = data.find(pattern)
-              if idx >= 0:
-                  print(f"FAIL: {name} found in NRO at offset 0x{idx:x}")
-                  failed = True
-              else:
-                  print(f"PASS: {name} absent from NRO")
-          sys.exit(1 if failed else 0)
-          PYEOF
+          python3 tools/check_rom_leak.py --rom "$ROM_PATH" --binary build/switch/build/tetrisdx.nro
 
       # The NRO contains NO ROM bytes (checked above): the game reads the
       # player's ROM from sdmc:/switch/tetrisdx/ at startup and verifies

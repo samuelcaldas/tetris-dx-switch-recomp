@@ -171,11 +171,27 @@ add_custom_target(tetrisdx_nro ALL
 # POST_BUILD leak check ran. That is why no NRO had ever been
 # produced, in any build. The target is `tetrisdx_nro`; the file
 # stays `tetrisdx.nro`.
+# ROM-leak check (tools/check_rom_leak.py): searches the ELF for
+# 16 pinned 32-byte slices of real game data from the verified ROM.
+# It deliberately does NOT search for the Nintendo logo prefix
+# (ROM 0x104): the GB Recompiled runtime itself embeds the full
+# 48-byte logo as `nintendo_logo` (gbrt.c) to validate a loaded
+# ROM's header, so the prefix is legitimately present in every
+# clean ELF -- the old check failed every build at 99% (2026-12-06).
+# It also does NOT search for the ROM SHA-256/MD5 as ASCII:
+# rom_verify.h defines TETRISDX_ROM_SHA256_HEX with that string.
+#
+# Path to the player's verified ROM (SPEC-001). The ROM is never
+# copied into the build tree -- only read, to take the slices from.
+set(TETRISDX_ROM_PATH
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc"
+    CACHE FILEPATH "Verified Tetris DX ROM, for the ROM-leak check (SPEC-001)")
 add_custom_command(TARGET tetrisdx_nro POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E echo
             "Checking tetrisdx.elf for embedded ROM data..."
-    COMMAND python3 -c
-            "import sys; d=open('$<TARGET_FILE:tetrisdx.elf>','rb').read(); sys.exit(1) if bytes.fromhex('ceed6666cc0d000b03730083000c000d') in d else sys.exit(0)"
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/check_rom_leak.py"
+            --rom "${TETRISDX_ROM_PATH}"
+            --binary "$<TARGET_FILE:tetrisdx.elf>"
     COMMENT "ROM-leak check"
     VERBATIM
 )
