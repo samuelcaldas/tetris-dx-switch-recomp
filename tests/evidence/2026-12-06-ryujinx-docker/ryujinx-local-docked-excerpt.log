@@ -1,0 +1,81 @@
+00:00:00.007 |N| Application PrintSplash:    ___                 __    _              
+00:00:00.017 |N| Application PrintSplash:   / _ \  __ __ __ __  / /   (_)  ___   ___ _
+00:00:00.017 |N| Application PrintSplash:  / , _/ / // // // / / _ \ / /  / _ \ / _ `/
+00:00:00.017 |N| Application PrintSplash: /_/|_|  \_, / \_,_/ /_.__//_/  /_//_/ \_, / 
+00:00:00.017 |N| Application PrintSplash:        /___/                         /___/  
+00:00:00.018 |E| Application PrintSplash: Failed to fetch Splash Text! Splash JSON is invalid!
+00:00:00.018 |N| Application PrintSystemInfo: Ryujinx Version: 1.4.0
+00:00:00.018 |N| Application PrintSystemInfo: .NET Runtime: .NET 10.0.10
+00:00:00.045 |N| Application PrintSystemInfo: Operating System: Ubuntu 24.04.5 LTS (X64)
+00:00:00.045 |N| Application PrintSystemInfo: CPU: Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz ; 16 logical
+00:00:00.052 |N| Application PrintSystemInfo: RAM: Total 30.7 GiB ; Available 19.4 GiB
+00:00:00.056 |N| Application PrintSystemInfo: Logs Enabled: Info, Warning, Error, Trace
+00:00:00.057 |N| Application PrintSystemInfo: Launch Mode: UserProfile
+00:00:00.072 |E| Application Load: Keys not found
+00:00:00.076 |N| Application ReloadConfig: No configuration file found. Saving default configuration to: /home/[redacted]/runs/ryujinx-2026-12-06_135234/data/Config.json
+00:00:00.083 |I| Configuration LogValueChange: EnableFileLog set to: True
+00:00:00.088 |I| Configuration LogValueChange: ResScale set to: 1
+00:00:00.092 |I| Configuration LogValueChange: ResScaleCustom set to: 1
+00:00:00.092 |I| Configuration LogValueChange: MaxAnisotropy set to: -1
+00:00:00.094 |I| Configuration LogValueChange: AspectRatio set to: Fixed16x9
+00:00:00.213 |I| Configuration LogValueChange: PreferredGpu set to: 
+00:00:00.216 |I| Configuration LogValueChange: Language set to: AmericanEnglish
+00:00:00.218 |I| Configuration LogValueChange: Region set to: USA
+00:00:00.218 |I| Configuration LogValueChange: TimeZone set to: UTC
+00:00:00.220 |I| Configuration LogValueChange: EnableDockedMode set to: True
+00:00:00.235 |I| Configuration LogValueChange: CustomVSyncInterval set to: 120
+00:00:00.235 |I| Configuration LogValueChange: EnableShaderCache set to: True
+00:00:00.235 |I| Configuration LogValueChange: EnableMacroHLE set to: True
+00:00:00.239 |I| Configuration LogValueChange: ScalingFilterLevel set to: 80
+00:00:00.239 |I| Configuration LogValueChange: EnablePtc set to: True
+00:00:00.239 |I| Configuration LogValueChange: EnableFsIntegrityChecks set to: True
+00:00:00.243 |I| Configuration LogValueChange: AudioBackend set to: SDL3
+00:00:00.243 |I| Configuration LogValueChange: AudioVolume set to: 1
+00:00:00.247 |I| Configuration LogValueChange: MemoryManagerMode set to: HostMappedUnsafe
+00:00:00.249 |I| Configuration LogValueChange: UseHypervisor set to: True
+00:00:00.251 |I| Configuration LogValueChange: LdnPassphrase set to: 
+00:00:00.251 |I| Configuration LogValueChange: LdnServer set to: 
+00:00:00.256 |I| Configuration LogValueChange: GdbStubPort set to: 55555
+00:00:01.759 |I| Application UpdateGamepadDb: Updated gamepad database.
+00:00:01.780 |I| Application HandlePlayerConfiguration: Player2 not configured
+00:00:01.780 |I| Application HandlePlayerConfiguration: Player3 not configured
+00:00:01.780 |I| Application HandlePlayerConfiguration: Player4 not configured
+00:00:01.780 |I| Application HandlePlayerConfiguration: Player5 not configured
+00:00:01.780 |I| Application HandlePlayerConfiguration: Player6 not configured
+00:00:01.780 |I| Application HandlePlayerConfiguration: Player7 not configured
+00:00:01.780 |I| Application HandlePlayerConfiguration: Player8 not configured
+00:00:01.780 |I| Configuration Load: Skipping handheld configuration as there are already other players configured.
+00:00:00.019 |I| Gpu : Backend Threading (Auto): True
+00:00:00.221 |N| Application LoadApplication: Using Firmware Version: 
+00:00:00.221 |I| Application LoadApplication: Loading as Homebrew.
+00:00:00.285 |W| Loader GetNpdm: NPDM file not found, using default values!
+00:00:00.870 |I| Ptc Initialize: Initializing Profiled Persistent Translation Cache v7032
+		 (pid: 109, title: 0000000000000000, application: 0000000000000000, programIndex: 0, version: '0', kind: Application, selector: 'default', key: '0-default', enabled: False).
+00:00:00.873 |I| Application ParseCapability: Application requested cores with index range 0 to 2
+00:00:00.878 |I| Loader LoadNsos: Loading image 0 at 0x0000000008500000...
+00:00:00.901 |I| ModLoader LoadCheats: Build ids found for application 0000000000000000:
+    DA2D26F97C931402F117E076304516609931FF7F000000000000000000000000
+00:00:00.906 |I| Application .ctor: metaLoader: LibHac.Loader.MetaLoader
+00:00:00.917 |E| ServiceTime InitializeLocationNameCache: TimeZoneBinary system title not found! TimeZone conversions will not work, provide the system archive to fix this error.
+00:00:00.930 |I| Loader Start: Application Loaded: Firmware Application Tetris DX v0.1.0 [010000000000100d] [64-bit]
+00:00:00.932 |I| Loader Start: Process identity: SystemApplet pid=109 program=010000000000100d application=0100000000001000 index=0 version=0.1.0
+00:00:00.949 |I| Hid Configure: Configured Controller ProController to Player1
+00:00:00.982 |I| Hid SetupNpad: Connected Controller ProController to Player1
+00:00:01.007 |E| .NET TP Worker vulkan: No DRI3 support detected - required for presentation
+00:00:01.007 |E| .NET TP Worker Note: you can probably enable DRI3 in your Xorg config
+00:00:01.007 |E| .NET TP Worker vulkan: No DRI3 support detected - required for presentation
+00:00:01.007 |E| .NET TP Worker Note: you can probably enable DRI3 in your Xorg config
+00:00:01.007 |E| .NET TP Worker vulkan: No DRI3 support detected - required for presentation
+00:00:01.007 |E| .NET TP Worker Note: you can probably enable DRI3 in your Xorg config
+00:00:01.160 |N| GUI.RenderLoop Gpu PrintGpuInformation: Mesallvmpipe (LLVM 20.1.2, 256 bits) (Vulkan v1.4.318, Driver: LLVMpipe Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2))
+00:00:01.161 |N| GUI.RenderLoop Gpu PrintGpuInformation: GPU Memory: 31396 MiB
+00:00:02.662 |S| {Common} ServiceAm GetAppletResourceUserId: Stubbed. {appletResourceUserId: 1}
+00:00:02.666 |S| {Common} ServiceAm AcquireForegroundRights: Stubbed. 
+00:00:02.668 |S| {Common} ServiceAm SetFocusHandlingMode: Stubbed. {unknownFlag1: False ; unknownFlag2: False ; unknownFlag3: True}
+00:00:02.669 |S| {Common} ServiceAm SetOutOfFocusSuspendingEnabled: Stubbed. {outOfFocusSuspendingEnabled: False}
+[...]
+00:01:57.484 |W| HLE.GuestThread.28 Kernel GetThreadName: Unknown ThreadType struct version: 30820
+00:01:57.484 |W| HLE.GuestThread.28 Kernel GetThreadName: Unknown ThreadType struct version: 30820
+00:01:57.484 |W| HLE.GuestThread.28 Kernel GetThreadName: Unknown ThreadType struct version: 30820
+00:01:57.484 |W| HLE.GuestThread.28 Kernel GetThreadName: Unknown ThreadType struct version: 30820
+RYUJINX_EXIT=124

@@ -1,0 +1,65 @@
+00:00:00.007 |N| Application PrintSplash:    ___                 __    _              
+00:00:00.017 |N| Application PrintSplash:   / _ \  __ __ __ __  / /   (_)  ___   ___ _
+00:00:00.017 |N| Application PrintSplash:  / , _/ / // // // / / _ \ / /  / _ \ / _ `/
+00:00:00.017 |N| Application PrintSplash: /_/|_|  \_, / \_,_/ /_.__//_/  /_//_/ \_, / 
+00:00:00.017 |N| Application PrintSplash:        /___/                         /___/  
+00:00:00.017 |E| Application PrintSplash: Failed to fetch Splash Text! Splash JSON is invalid!
+00:00:00.017 |N| Application PrintSystemInfo: Ryujinx Version: 1.4.0
+00:00:00.017 |N| Application PrintSystemInfo: .NET Runtime: .NET 10.0.10
+00:00:00.046 |N| Application PrintSystemInfo: Operating System: Ubuntu 24.04.5 LTS (X64)
+00:00:00.046 |N| Application PrintSystemInfo: CPU: Intel(R) Core(TM) i7-10700F CPU @ 2.90GHz ; 16 logical
+00:00:00.053 |N| Application PrintSystemInfo: RAM: Total 30.7 GiB ; Available 11.7 GiB
+00:00:00.057 |N| Application PrintSystemInfo: Logs Enabled: Info, Warning, Error, Trace
+00:00:00.058 |N| Application PrintSystemInfo: Launch Mode: UserProfile
+00:00:00.074 |E| Application Load: Keys not found
+00:00:00.078 |N| Application ReloadConfig: No configuration file found. Saving default configuration to: /home/[redacted]/runs/ryujinx-2026-12-06_135117/data/Config.json
+00:00:00.086 |I| Configuration LogValueChange: EnableFileLog set to: True
+00:00:00.090 |I| Configuration LogValueChange: ResScale set to: 1
+00:00:00.095 |I| Configuration LogValueChange: ResScaleCustom set to: 1
+00:00:00.095 |I| Configuration LogValueChange: MaxAnisotropy set to: -1
+00:00:00.097 |I| Configuration LogValueChange: AspectRatio set to: Fixed16x9
+00:00:00.235 |I| Configuration LogValueChange: PreferredGpu set to: 
+00:00:00.238 |I| Configuration LogValueChange: Language set to: AmericanEnglish
+00:00:00.240 |I| Configuration LogValueChange: Region set to: USA
+00:00:00.240 |I| Configuration LogValueChange: TimeZone set to: UTC
+00:00:00.242 |I| Configuration LogValueChange: EnableDockedMode set to: True
+00:00:00.256 |I| Configuration LogValueChange: CustomVSyncInterval set to: 120
+00:00:00.256 |I| Configuration LogValueChange: EnableShaderCache set to: True
+00:00:00.256 |I| Configuration LogValueChange: EnableMacroHLE set to: True
+00:00:00.261 |I| Configuration LogValueChange: ScalingFilterLevel set to: 80
+00:00:00.261 |I| Configuration LogValueChange: EnablePtc set to: True
+00:00:00.261 |I| Configuration LogValueChange: EnableFsIntegrityChecks set to: True
+00:00:00.264 |I| Configuration LogValueChange: AudioBackend set to: SDL3
+00:00:00.264 |I| Configuration LogValueChange: AudioVolume set to: 1
+00:00:00.268 |I| Configuration LogValueChange: MemoryManagerMode set to: HostMappedUnsafe
+00:00:00.270 |I| Configuration LogValueChange: UseHypervisor set to: True
+00:00:00.273 |I| Configuration LogValueChange: LdnPassphrase set to: 
+00:00:00.273 |I| Configuration LogValueChange: LdnServer set to: 
+00:00:00.277 |I| Configuration LogValueChange: GdbStubPort set to: 55555
+00:00:01.853 |I| Application UpdateGamepadDb: Updated gamepad database.
+00:00:01.876 |I| Application HandlePlayerConfiguration: Player2 not configured
+00:00:01.876 |I| Application HandlePlayerConfiguration: Player3 not configured
+00:00:01.876 |I| Application HandlePlayerConfiguration: Player4 not configured
+00:00:01.876 |I| Application HandlePlayerConfiguration: Player5 not configured
+00:00:01.876 |I| Application HandlePlayerConfiguration: Player6 not configured
+00:00:01.876 |I| Application HandlePlayerConfiguration: Player7 not configured
+00:00:01.876 |I| Application HandlePlayerConfiguration: Player8 not configured
+00:00:01.876 |I| Configuration Load: Skipping handheld configuration as there are already other players configured.
+00:00:00.021 |I| Gpu : Backend Threading (Auto): True
+00:00:00.233 |N| Application LoadApplication: Using Firmware Version: 
+00:00:00.233 |I| Application LoadApplication: Loading as Homebrew.
+00:00:00.237 |E| Application LoadApplication: The specified file is not supported by Ryujinx.
+00:00:00.345 |E| HLE.OsThread.10 Application : Unhandled exception caught: Ryujinx.Horizon.Common.ThreadTerminatedException: The thread has been terminated.
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 86
+   at Ryujinx.Horizon.Arp.ArpIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Arp/ArpIpcServer.cs:line 34
+   at Ryujinx.Horizon.Arp.ArpMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Arp/ArpMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:00.345 |E| HLE.OsThread.23 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Psc.PscIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Psc/PscIpcServer.cs:line 29
+   at Ryujinx.Horizon.Psc.PscMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Psc/PscMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+RYUJINX_EXIT=134
