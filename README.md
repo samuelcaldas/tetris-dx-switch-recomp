@@ -73,6 +73,23 @@ Mapeado em `docs/MAPEAMENTO.md`, em resumo:
 
 **Método: spec-driven dev + TDD.** Specs em `specs/` (SPEC-001 a SPEC-010), metodologia em `docs/METODOLOGIA.md`, testes em `tests/` com `python3 tools/run_tests.py` — hoje 12 testes, OK com 4 expected failures (runtime Switch ainda não existe, por desenho).
 
+## Instalação no Switch (Atmosphère)
+
+Baixe o NRO pronto na [página de releases](../../releases) (a partir da v0.1.0). Você precisa de um Switch com Atmosphère e do dump da **sua própria** ROM de Tetris DX — o NRO não contém a ROM.
+
+1. No cartão SD, crie a pasta `switch/tetrisdx/` (caminho completo: `sdmc:/switch/tetrisdx/`).
+2. Copie o `tetrisdx.nro` da release para dentro dela.
+3. Copie a sua ROM para a mesma pasta, com este nome exato: `Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc`. O jogo verifica a ROM na inicialização (512 KiB, SHA-256 `d349dc93…40a9e`, CRC32 `69989152`) e não abre sem ela, ou com uma ROM diferente.
+4. Abra o hbmenu em modo de RAM total (**Title Takeover**: segure R ao abrir um jogo qualquer). O modo applet (abrir o hbmenu pelo Álbum) tem pouca RAM para este jogo.
+5. No hbmenu, abra **Tetris DX**.
+
+- **Saves:** um por perfil do Switch, em `sdmc:/switch/tetrisdx/profiles/<seu-perfil>/tetrisdx.sav` (8 KiB, a SRAM do cartucho). O save é gravado ao suspender/sair.
+- **Controles:** D-pad move, A gira, B gira (sentido oposto), Start é `+`, Select é `−`.
+- **Resolução:** o jogo é 160×144 com escala inteira; docked usa 1920×1080 e portátil 1280×720, com borda procedural nas laterais. Trocar docked ↔ portátil durante o jogo só recalcula a apresentação, sem reiniciar.
+- **2 jogadores:** local wireless entre 2 Switches com o jogo (ldn); ainda sem teste em hardware real.
+
+> Status: pré-lançamento. O NRO já boota e roda no Ryujinx (docked e portátil) e o CI está verde, mas a tela-título, o gameplay, o input e o save ainda não foram confirmados em hardware real. Veja o que foi testado em cada release.
+
 ## Próximo passo imediato
 
 Fase 0 em `docs/ROADMAP.md`: desmontar a ROM, identificar o mapa de memória, o layout da SRAM e os pontos de entrada do jogo, antes de escrever qualquer código ARM64.
