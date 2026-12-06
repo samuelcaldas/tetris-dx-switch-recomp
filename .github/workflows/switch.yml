@@ -56,10 +56,19 @@
 # devkitPro Switch.cmake toolchain file never defines a `SWITCH`
 # variable (it sets CMAKE_SYSTEM_NAME=NintendoSwitch and the
 # platform file sets NINTENDO_SWITCH), while
-# src/switch/CMakeLists.txt guards on `if(NOT SWITCH)`. Fixed here
-# by passing -DSWITCH=TRUE at configure time; the proper fix is
-# to change the guard in CMakeLists.txt to NINTENDO_SWITCH /
-# CMAKE_SYSTEM_NAME (out of scope for this CI-only change).
+# src/switch/CMakeLists.txt guarded on `if(NOT SWITCH)`. Fixed at
+# the time by passing -DSWITCH=TRUE at configure time; the guard
+# itself was later changed to test CMAKE_SYSTEM_NAME, and the
+# -DSWITCH workaround removed from the Configure step.
+# Fifth run (47614456690, commit d814bea): switch-build failed at
+# "Build NRO" with one error, link_net.c:253: 'MSG_DONTWAIT'
+# undeclared. Root cause: MSG_DONTWAIT in libnx's <sys/socket.h> is
+# guarded by __BSD_VISIBLE, which newlib zeroes when _POSIX_C_SOURCE
+# is defined before the includes (link_net.c line 10 does that). Fix:
+# sockets are now made non-blocking with fcntl(F_SETFL, O_NONBLOCK)
+# at creation (link_socket_set_nonblocking in link_net.h — the bsd
+# service supports exactly that fcntl use) and recvfrom uses flags 0;
+# no MSG_DONTWAIT anywhere.
 # Do not claim CI passes until a green run exists. Known first-run
 # risks are marked TODO below.
 #
@@ -352,20 +361,15 @@ jobs:
       # Output: build/switch/build/tetrisdx.nro (via elf2nro + nacptool).
       # The CMakeLists already runs a post-build ROM-leak check on the
       # ELF (16-byte Nintendo logo prefix); the next step checks the NRO.
-      # -DSWITCH=TRUE: the devkitPro Switch.cmake toolchain file never
-      # defines a SWITCH variable (it sets CMAKE_SYSTEM_NAME to
-      # NintendoSwitch; the platform file sets NINTENDO_SWITCH), but
-      # src/switch/CMakeLists.txt guards on `if(NOT SWITCH)` (run
-      # 47614209807). The toolchain file is genuinely in use, so
-      # defining the variable satisfies the guard. Proper fix: change
-      # the guard in CMakeLists.txt to NINTENDO_SWITCH /
-      # CMAKE_SYSTEM_NAME (out of scope for this CI-only change).
+      # No -DSWITCH workaround: the CMakeLists guard now tests
+      # CMAKE_SYSTEM_NAME=NintendoSwitch, which the toolchain file
+      # sets (run 47614209807 needed -DSWITCH=TRUE because the guard
+      # was `if(NOT SWITCH)`; fixed in src/switch/CMakeLists.txt).
       - name: Configure (devkitPro Switch.cmake)
         run: |
           cmake -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
             -S build/switch -B build/switch/build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DSWITCH=TRUE
+            -DCMAKE_BUILD_TYPE=Release
 
       - name: Build NRO
         run: cmake --build build/switch/build -- -j2

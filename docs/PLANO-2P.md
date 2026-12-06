@@ -1,5 +1,16 @@
 # Plano — Suporte 2 Players (Tetris DX, Switch)
 
+## Status 2026-12-06 — Opção B entregue até o host, hardware pendente
+
+- **Decisão do Samuel (2026-12-06): Opção B primeiro** — local wireless, 2 consoles. Opção A (mesmo console) não feita; Opção C (online) fora do escopo.
+- **Fase 0 concluída:** protocolo do DX mapeado por trace — `docs/PROTOCOLO-2P-DX.md` (handshake `$DD`/`$FE`, nonce `$0A`/`$0B`, ready `$0C`/`$0D`, in-game `[lixo, altura, pausa]`, pausa `$81`/`$82`/`$83`, sem oponente `$FF` + timeout ~12,8 s, cabo desplugado congela sem detecção). Tabela de lixo, fim de round/match, peças compartilhadas e POWER: **não verificados** (ver SPEC-011).
+- **Fase 1 concluída:** adaptador serial virtual (`src/switch/link/serial_link.*`, `transport.*`) — SB/SC mestre/escravo, IRQ `$0058`, `$FF` sem oponente.
+- **Fase 2 (Opção B) concluída até o host:** transporte `ldn` primário (`ldn_transport.*`) + fallback sockets (`socket_transport.*`) atrás da mesma interface; canal `link_net`/`link_packet` (framing + CRC-16, retransmissão 10 ms, peer-lost 2 s, sem stall). API do ldn confirmada na doc do libnx/switchbrew. Rede ldn real **nunca testada** — precisa de 2 Switches.
+- **Spec:** `specs/SPEC-011-2p-wireless.md` (11 ACs; 6 PASS, 3 PARTIAL, 2 NOT VERIFIED — os NOT VERIFIED são todos hardware).
+- **Evidência:** `tests/evidence/2026-12-06-2p-wireless.json` + `.md`; `tests/evidence/2026-12-06-2p-ldn-transport.json` + `.md`; `tests/evidence/2026-12-06-2p-serial-adapter.json` + `.md`.
+- **Testes host:** 49 testes 2P OK (16 link-transport + 13 serial-link + 20 protocolo); suíte completa 81 testes OK, 3 runs.
+- **Pendente (hardware):** partida VS completa entre 2 Switches (teste de ouro), rede ldn real, volta ao menu + save após desconexão, POWER/resultado no save. Ryujinx não testa ldn de forma útil.
+
 Data: 2026-12-06. Status: **plano, não implementado**. Pré-requisito: Fase 3 estável (1P completo, SPEC-002/003/006/007 verdes). Não prometer netplay online.
 
 **Decisão do Samuel (2026-12-06 02:08 -03): Opção B primeiro — local wireless, 2 consoles.** Trabalho delegado a um subagente em 2026-12-06 01:52 -03, antes mesmo da confirmação formal. A Opção A (mesmo console) fica para depois, reutilizando o mesmo adaptador serial.
@@ -71,10 +82,10 @@ Transporte plugável: Memória (A) | LDN / sockets (B) | (online, futuro)
 
 | Fase | Trabalho | Critério de pronto |
 |---|---|---|
-| 0 — Mapear o protocolo | Trace de `SB/SC` no VS 2P (PyBoy + runtime recompilado): handshake, mensagens, timeouts, fim de partida, `$FF` sem oponente | Documento com o protocolo do jogo, com bytes e momentos exatos |
-| 1 — Adaptador serial virtual | `SB/SC` + IRQ `$0058` em memória, mestre/escravo, testes host com dois jogos 1P simulados | Troca de bytes validada contra o trace da Fase 0 |
-| 2 — Opção A (mesmo console) | Duas instâncias em lockstep, layout lado a lado 1080p/720p, input P1/P2, áudio (SFX dos dois, música P1), perfis P1/P2 | Partida VS completa no host e no Ryujinx, com lixo indo e voltando, sem dessincronizar |
-| 3 — Opção B (local wireless) | Transporte `ldn` (ou sockets como fallback) atrás da mesma interface, descoberta, pareamento, reconexão | Partida VS completa entre 2 Switches em hardware; queda de um lado não corrompe o save do outro |
+| 0 — Mapear o protocolo | Trace de `SB/SC` no VS 2P (PyBoy + runtime recompilado): handshake, mensagens, timeouts, fim de partida, `$FF` sem oponente | ✅ 2026-12-06 — `docs/PROTOCOLO-2P-DX.md` (30+ runs; lixo/fim de round/peças/POWER não verificados, ver SPEC-011) |
+| 1 — Adaptador serial virtual | `SB/SC` + IRQ `$0058` em memória, mestre/escravo, testes host com dois jogos 1P simulados | ✅ 2026-12-06 — 13 testes host OK |
+| 2 — Opção A (mesmo console) | Duas instâncias em lockstep, layout lado a lado 1080p/720p, input P1/P2, áudio (SFX dos dois, música P1), perfis P1/P2 | ⏸️ Não feita — decisão do Samuel: Opção B primeiro |
+| 3 — Opção B (local wireless) | Transporte `ldn` (ou sockets como fallback) atrás da mesma interface, descoberta, pareamento, reconexão | ✅ código + host 2026-12-06 (16 testes OK; ldn stub no host) — ⏳ partida entre 2 Switches em hardware pendente; queda de um lado não corrompe o save do outro (validar no hardware) |
 | 4 — Acabamento | Menu de 2P, rematch, estatísticas por perfil, tratamento de desconexão no meio da partida | Checklist manual no hardware, sem regressão no 1P |
 
 ## 6. Testes (TDD, como no resto do projeto)
@@ -87,9 +98,9 @@ Transporte plugável: Memória (A) | LDN / sockets (B) | (online, futuro)
 
 ## 7. Decisões que precisam do Samuel
 
-1. **Ordem:** Opção A primeiro (recomendado), Opção B primeiro, ou só A por enquanto?
-2. **Áudio no 2P mesmo console:** SFX dos dois + música só do P1, ou outra combinação?
-3. **Transporte da Opção B:** `ldn` (local wireless do sistema) ou sockets por Wi-Fi/LAN (mais simples, menos fiel)?
+1. **Ordem:** ~~Opção A primeiro (recomendado), Opção B primeiro, ou só A por enquanto?~~ — **Respondido 2026-12-06 pelo Samuel: Opção B primeiro.**
+2. **Áudio no 2P mesmo console:** SFX dos dois + música só do P1, ou outra combinação? — Em aberto (só vale se a Opção A for feita um dia).
+3. **Transporte da Opção B:** ~~`ldn` (local wireless do sistema) ou sockets por Wi-Fi/LAN (mais simples, menos fiel)?~~ — **`ldn` primário, sockets como fallback** (2026-12-06; fallback só vira primário com evidência registrada de falha do ldn).
 4. **VS COM já existe** no 1P — o 2P humano é prioridade sobre os patches opcionais da SPEC-009 (Hard Drop, Ghost, etc.)?
 
 ## 8. Não-objetivos

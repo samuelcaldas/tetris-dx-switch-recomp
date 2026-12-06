@@ -455,7 +455,8 @@ static serial_transport_t* ldn_create(int is_host,
     ctx->transport.vtable = &ldn_vtable;
     ctx->transport.ctx = ctx;
     t = &ctx->transport;
-    ctx->net = link_net_create(ctx->fd, &peer);
+    ctx->net = link_net_create(ctx->fd, (const struct sockaddr*)&peer,
+                               sizeof(peer));
     if (!ctx->net) goto fail;
     return t;
 fail:

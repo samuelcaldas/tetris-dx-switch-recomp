@@ -5,7 +5,10 @@
  * Compila no host (POSIX) e no Switch (bsd:s; socketInitializeDefault
  * é libnx — no host vira no-op). A descoberta é síncrona e bloqueante;
  * o jogo em si nunca bloqueia: depois de conectado, tudo é
- * não-bloqueante via link_net (dreno com MSG_DONTWAIT).
+ * não-bloqueante via link_net (fd marcado O_NONBLOCK, dreno com
+ * recvfrom(..., 0, ...); ver link_socket_set_nonblocking em
+ * link_net.h — MSG_DONTWAIT não pode ser usado, some quando
+ * _POSIX_C_SOURCE é definido).
  */
 
 #include "socket_transport.h"
@@ -23,6 +26,9 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
+#ifndef __SWITCH__
+#include <sys/un.h> /* AF_UNIX: só o gancho de teste host usa */
+#endif
 
 #include "link_config.h"
 #include "link_net.h"
@@ -33,6 +39,9 @@ typedef struct {
     link_net_t* net;
     int fd; /* socket; dono é o link_net depois de criado */
     int is_host;
+    /* Caminho Unix deste lado (gancho de teste host), para unlink no
+     * destroy; vazio quando o transporte é UDP/IPv4. */
+    char unix_path[108];
 #ifdef __SWITCH__
     int sockets_inited;
 #endif
@@ -82,6 +91,12 @@ static void socket_destroy(serial_transport_t* t) {
         close(ctx->fd);
         ctx->fd = -1;
     }
+#ifndef __SWITCH__
+    if (ctx->unix_path[0] != '\0') {
+        unlink(ctx->unix_path);
+        ctx->unix_path[0] = '\0';
+    }
+#endif
 #ifdef __SWITCH__
     if (ctx->sockets_inited) {
         socketExit();
@@ -96,13 +111,81 @@ static const serial_transport_vtable_t socket_vtable = {
     socket_signal_complete, socket_disconnect, socket_destroy,
 };
 
-/* -- helpers de socket ---------------------------------------------- */
+/* -- helpers de endereço -------------------------------------------- */
+
+/* Endereço genérico de datagrama (AF_INET no uso real; AF_UNIX só no
+ * gancho de teste host). Toda a descoberta e o link_net usam este
+ * tipo, para o código não depender da família. */
+typedef struct {
+    struct sockaddr_storage ss;
+    socklen_t len;
+} link_addr_t;
+
+static int addr_inet(link_addr_t* a, const char* host, uint16_t port) {
+    struct sockaddr_in* in;
+    if (!a || !host) return 0;
+    memset(a, 0, sizeof(*a));
+    in = (struct sockaddr_in*)&a->ss;
+    in->sin_family = AF_INET;
+    in->sin_port = htons(port);
+    if (inet_pton(AF_INET, host, &in->sin_addr) != 1) return 0;
+    a->len = sizeof(*in);
+    return 1;
+}
+
+#ifndef __SWITCH__
+static int addr_unix(link_addr_t* a, const char* path) {
+    struct sockaddr_un* un;
+    size_t n;
+    if (!a || !path) return 0;
+    n = strlen(path);
+    if (n == 0 || n >= sizeof(un->sun_path)) return 0;
+    memset(a, 0, sizeof(*a));
+    un = (struct sockaddr_un*)&a->ss;
+    un->sun_family = AF_UNIX;
+    memcpy(un->sun_path, path, n + 1);
+    a->len = (socklen_t)(sizeof(un->sun_family) + n + 1);
+    return 1;
+}
+#endif
+
+/* Destino dos beacons HELLO do host: Unix direto quando o gancho de
+ * teste está ativo, senão broadcast IPv4. */
+static int addr_beacon_dest(const LinkSocketOptions* opts,
+                            link_addr_t* out) {
+#ifndef __SWITCH__
+    if (opts->unix_local_path != NULL && opts->unix_peer_path != NULL) {
+        return addr_unix(out, opts->unix_peer_path);
+    }
+#endif
+    return addr_inet(out, opts->broadcast_addr, opts->remote_port);
+}
+
+/* Destino do HELLO direto do cliente (modo direto): Unix quando o
+ * gancho está ativo, senão IPv4 (peer_host). */
+static int addr_direct_dest(const LinkSocketOptions* opts,
+                            link_addr_t* out) {
+#ifndef __SWITCH__
+    if (opts->unix_local_path != NULL && opts->unix_peer_path != NULL) {
+        return addr_unix(out, opts->unix_peer_path);
+    }
+#endif
+    return addr_inet(out, opts->peer_host, opts->peer_port);
+}
 
 static int socket_open_bound(uint16_t port, int broadcast) {
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     struct sockaddr_in addr;
     int opt = 1;
     if (fd < 0) return -1;
+    /* Não-bloqueante desde a criação: a descoberta drena o socket em
+     * laço após select() e o link_net drena sem select (ver
+     * link_socket_set_nonblocking em link_net.h). Se falhar, fecha —
+     * sem fd bloqueante. */
+    if (link_socket_set_nonblocking(fd) != 0) {
+        close(fd);
+        return -1;
+    }
     (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, (const void*)&opt,
                      sizeof(opt));
     if (broadcast) {
@@ -119,6 +202,48 @@ static int socket_open_bound(uint16_t port, int broadcast) {
     }
     return fd;
 }
+
+#ifndef __SWITCH__
+/* Gancho de teste host: socket de datagrama Unix ligado a `path`
+ * (remove um resto anterior, se houver). */
+static int socket_open_bound_unix(const char* path) {
+    int fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+    struct sockaddr_un addr;
+    size_t n;
+    if (fd < 0) return -1;
+    if (link_socket_set_nonblocking(fd) != 0) {
+        close(fd);
+        return -1;
+    }
+    if (!path) {
+        close(fd);
+        return -1;
+    }
+    n = strlen(path);
+    if (n == 0 || n >= sizeof(addr.sun_path)) {
+        close(fd);
+        return -1;
+    }
+    unlink(path);
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    memcpy(addr.sun_path, path, n + 1);
+    if (bind(fd, (const struct sockaddr*)&addr,
+             (socklen_t)(sizeof(addr.sun_family) + n + 1)) != 0) {
+        close(fd);
+        return -1;
+    }
+    /* O dreno da descoberta chama recvfrom(..., 0, ...) em loop até
+     * EAGAIN: o fd TEM de ser não-bloqueante (mesma regra do
+     * socket_open_bound — ver link_socket_set_nonblocking). */
+    if (link_socket_set_nonblocking(fd) != 0) {
+        close(fd);
+        unlink(path);
+        return -1;
+    }
+    return fd;
+}
+#endif
 
 /* Espera legível no fd por até timeout_ms (>= 0). 1 = legível, 0 =
  * timeout, -1 = erro. */
@@ -212,18 +337,13 @@ static serial_transport_t* socket_wrap(int fd, int is_host
  * Em sucesso, *peer_out é o endereço do cliente. */
 static int socket_discover_host(int fd, const LinkSocketOptions* opts,
                                 uint32_t session_id,
-                                struct sockaddr_in* peer_out) {
+                                link_addr_t* peer_out) {
     uint64_t deadline =
         link_now_ms() + (uint64_t)opts->discover_timeout_ms;
-    struct sockaddr_in dest;
+    link_addr_t dest;
     uint8_t hello[TETRISDX_LINK_MAX_PACKET_SIZE];
     size_t hello_len;
-    memset(&dest, 0, sizeof(dest));
-    dest.sin_family = AF_INET;
-    dest.sin_port = htons(opts->remote_port);
-    if (inet_pton(AF_INET, opts->broadcast_addr, &dest.sin_addr) != 1) {
-        return 0;
-    }
+    if (!addr_beacon_dest(opts, &dest)) return 0;
     hello_len = build_hello(1, session_id, hello, sizeof(hello));
     if (hello_len == 0) return 0;
     for (;;) {
@@ -232,7 +352,7 @@ static int socket_discover_host(int fd, const LinkSocketOptions* opts,
         if (now >= deadline) return 0;
         /* Beacon e depois escuta até o próximo beacon (ou o prazo). */
         (void)sendto(fd, hello, hello_len, 0,
-                     (const struct sockaddr*)&dest, sizeof(dest));
+                     (const struct sockaddr*)&dest.ss, dest.len);
         wait_ms = TETRISDX_LINK_BEACON_INTERVAL_MS;
         if (now + (uint64_t)wait_ms > deadline) {
             wait_ms = (int)(deadline - now);
@@ -240,18 +360,19 @@ static int socket_discover_host(int fd, const LinkSocketOptions* opts,
         if (socket_wait_readable(fd, wait_ms) <= 0) continue;
         for (;;) {
             uint8_t buf[TETRISDX_LINK_MAX_PACKET_SIZE];
-            struct sockaddr_in from;
-            socklen_t from_len = sizeof(from);
-            ssize_t rc = recvfrom(fd, buf, sizeof(buf), MSG_DONTWAIT,
-                                  (struct sockaddr*)&from, &from_len);
+            link_addr_t from;
+            socklen_t from_len = sizeof(from.ss);
+            ssize_t rc = recvfrom(fd, buf, sizeof(buf), 0,
+                                  (struct sockaddr*)&from.ss, &from_len);
             LinkAdvertise adv;
             if (rc <= 0) break;
             if (!parse_hello(buf, (size_t)rc, &adv)) continue;
             if (adv.role != (uint8_t)LINK_ADVERTISE_ROLE_CLIENT) continue;
             /* Cliente achado: responde com HELLO (ele precisa do
              * nosso endereço também) e fecha a descoberta. */
+            from.len = from_len;
             (void)sendto(fd, hello, hello_len, 0,
-                         (const struct sockaddr*)&from, sizeof(from));
+                         (const struct sockaddr*)&from.ss, from.len);
             *peer_out = from;
             return 1;
         }
@@ -262,24 +383,31 @@ static int socket_discover_host(int fd, const LinkSocketOptions* opts,
  * Em sucesso, *peer_out é o endereço do host. */
 static int socket_discover_client(int fd, const LinkSocketOptions* opts,
                                   uint32_t session_id,
-                                  struct sockaddr_in* peer_out) {
+                                  link_addr_t* peer_out) {
     uint64_t deadline =
         link_now_ms() + (uint64_t)opts->discover_timeout_ms;
     uint8_t hello[TETRISDX_LINK_MAX_PACKET_SIZE];
     size_t hello_len = build_hello(0, session_id, hello,
                                    sizeof(hello));
     if (hello_len == 0) return 0;
-    if (opts->peer_host != NULL) {
+#ifndef __SWITCH__
+    /* Gancho Unix sem modo direto explícito: o host manda os beacons
+     * direto para o nosso caminho — basta escutar (o ramo de
+     * broadcast abaixo). */
+    if (opts->unix_local_path != NULL && opts->peer_host == NULL) {
+        goto listen_mode;
+    }
+#endif
+    if (opts->peer_host != NULL
+#ifndef __SWITCH__
+        || opts->unix_peer_path != NULL
+#endif
+        ) {
         /* Modo direto: HELLO direto ao host conhecido. */
-        struct sockaddr_in dest;
-        memset(&dest, 0, sizeof(dest));
-        dest.sin_family = AF_INET;
-        dest.sin_port = htons(opts->peer_port);
-        if (inet_pton(AF_INET, opts->peer_host, &dest.sin_addr) != 1) {
-            return 0;
-        }
+        link_addr_t dest;
+        if (!addr_direct_dest(opts, &dest)) return 0;
         (void)sendto(fd, hello, hello_len, 0,
-                     (const struct sockaddr*)&dest, sizeof(dest));
+                     (const struct sockaddr*)&dest.ss, dest.len);
         *peer_out = dest;
         /* Confirma que o host respondeu (qualquer HELLO dele vale). */
         for (;;) {
@@ -293,26 +421,31 @@ static int socket_discover_client(int fd, const LinkSocketOptions* opts,
             if (socket_wait_readable(fd, wait_ms) <= 0) {
                 /* Reenvia o HELLO direto a cada intervalo. */
                 (void)sendto(fd, hello, hello_len, 0,
-                             (const struct sockaddr*)&dest, sizeof(dest));
+                             (const struct sockaddr*)&dest.ss, dest.len);
                 continue;
             }
             for (;;) {
                 uint8_t buf[TETRISDX_LINK_MAX_PACKET_SIZE];
-                struct sockaddr_in from;
-                socklen_t from_len = sizeof(from);
-                ssize_t rc = recvfrom(fd, buf, sizeof(buf), MSG_DONTWAIT,
-                                      (struct sockaddr*)&from, &from_len);
+                link_addr_t from;
+                socklen_t from_len = sizeof(from.ss);
+                ssize_t rc = recvfrom(fd, buf, sizeof(buf), 0,
+                                      (struct sockaddr*)&from.ss,
+                                      &from_len);
                 LinkAdvertise adv;
                 if (rc <= 0) break;
                 if (!parse_hello(buf, (size_t)rc, &adv)) continue;
                 if (adv.role != (uint8_t)LINK_ADVERTISE_ROLE_HOST) {
                     continue;
                 }
+                from.len = from_len;
                 *peer_out = from;
                 return 1;
             }
         }
     }
+#ifndef __SWITCH__
+listen_mode:
+#endif
     /* Modo broadcast: escuta beacons; responde ao primeiro host. */
     for (;;) {
         uint64_t now = link_now_ms();
@@ -325,16 +458,17 @@ static int socket_discover_client(int fd, const LinkSocketOptions* opts,
         if (socket_wait_readable(fd, wait_ms) <= 0) continue;
         for (;;) {
             uint8_t buf[TETRISDX_LINK_MAX_PACKET_SIZE];
-            struct sockaddr_in from;
-            socklen_t from_len = sizeof(from);
-            ssize_t rc = recvfrom(fd, buf, sizeof(buf), MSG_DONTWAIT,
-                                  (struct sockaddr*)&from, &from_len);
+            link_addr_t from;
+            socklen_t from_len = sizeof(from.ss);
+            ssize_t rc = recvfrom(fd, buf, sizeof(buf), 0,
+                                  (struct sockaddr*)&from.ss, &from_len);
             LinkAdvertise adv;
             if (rc <= 0) break;
             if (!parse_hello(buf, (size_t)rc, &adv)) continue;
             if (adv.role != (uint8_t)LINK_ADVERTISE_ROLE_HOST) continue;
+            from.len = from_len;
             (void)sendto(fd, hello, hello_len, 0,
-                         (const struct sockaddr*)&from, sizeof(from));
+                         (const struct sockaddr*)&from.ss, from.len);
             *peer_out = from;
             return 1;
         }
@@ -351,6 +485,8 @@ static void fill_defaults(const LinkSocketOptions* in,
     out->peer_port = TETRISDX_LINK_SOCKET_PORT;
     out->discover_timeout_ms = TETRISDX_LINK_DISCOVER_TIMEOUT_MS;
     out->session_id = 0;
+    out->unix_local_path = NULL;
+    out->unix_peer_path = NULL;
     if (!in) return;
     if (in->local_port != 0) out->local_port = in->local_port;
     if (in->remote_port != 0) out->remote_port = in->remote_port;
@@ -361,6 +497,12 @@ static void fill_defaults(const LinkSocketOptions* in,
         out->discover_timeout_ms = in->discover_timeout_ms;
     }
     if (in->session_id != 0) out->session_id = in->session_id;
+    if (in->unix_local_path != NULL) {
+        out->unix_local_path = in->unix_local_path;
+    }
+    if (in->unix_peer_path != NULL) {
+        out->unix_peer_path = in->unix_peer_path;
+    }
 }
 
 void socket_transport_default_options(LinkSocketOptions* opts) {
@@ -372,7 +514,7 @@ static serial_transport_t* socket_create(int is_host,
                                          const LinkSocketOptions* in_opts) {
     LinkSocketOptions opts;
     int fd = -1;
-    struct sockaddr_in peer;
+    link_addr_t peer;
     uint32_t session_id;
     serial_transport_t* t = NULL;
     socket_ctx_t* ctx = NULL;
@@ -384,7 +526,15 @@ static serial_transport_t* socket_create(int is_host,
 #endif
     fill_defaults(in_opts, &opts);
     session_id = make_session_id(opts.session_id);
+#ifndef __SWITCH__
+    if (opts.unix_local_path != NULL) {
+        fd = socket_open_bound_unix(opts.unix_local_path);
+    } else {
+        fd = socket_open_bound(opts.local_port, 1);
+    }
+#else
     fd = socket_open_bound(opts.local_port, 1);
+#endif
     if (fd < 0) goto fail;
     memset(&peer, 0, sizeof(peer));
     if (is_host) {
@@ -403,7 +553,18 @@ static serial_transport_t* socket_create(int is_host,
 #endif
     if (!t) goto fail;
     ctx = (socket_ctx_t*)t->ctx;
-    ctx->net = link_net_create(fd, &peer);
+#ifndef __SWITCH__
+    if (opts.unix_local_path != NULL) {
+        size_t n = strlen(opts.unix_local_path);
+        if (n >= sizeof(ctx->unix_path)) {
+            serial_transport_destroy(t);
+            return NULL;
+        }
+        memcpy(ctx->unix_path, opts.unix_local_path, n + 1);
+    }
+#endif
+    ctx->net = link_net_create(fd, (const struct sockaddr*)&peer.ss,
+                               peer.len);
     if (!ctx->net) {
         serial_transport_destroy(t);
         return NULL;
@@ -411,6 +572,9 @@ static serial_transport_t* socket_create(int is_host,
     return t;
 fail:
     if (fd >= 0) close(fd);
+#ifndef __SWITCH__
+    if (opts.unix_local_path != NULL) unlink(opts.unix_local_path);
+#endif
 #ifdef __SWITCH__
     if (sockets_inited) socketExit();
 #endif

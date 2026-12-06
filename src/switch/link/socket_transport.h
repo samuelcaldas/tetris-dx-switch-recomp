@@ -53,6 +53,15 @@ typedef struct LinkSocketOptions {
     uint16_t peer_port;    /* porta do oponente no modo direto */
     int discover_timeout_ms; /* 0 = TETRISDX_LINK_DISCOVER_TIMEOUT_MS */
     uint32_t session_id;   /* 0 = aleatório por processo */
+    /* Gancho SÓ para testes host: quando setado, usa sockets de
+     * domínio Unix no lugar de UDP/IPv4 (o sandbox desta VM bloqueia
+     * o loopback IPv4 com EPERM; ver tests/test_link_transport.py).
+     * Ignorado no Switch. `unix_local_path` é o caminho onde este
+     * lado faz bind; `unix_peer_path` é o caminho do oponente (usado
+     * como destino dos beacons HELLO pelo host e do HELLO direto
+     * pelo cliente em modo direto). */
+    const char* unix_local_path; /* NULL = UDP/IPv4 */
+    const char* unix_peer_path;  /* NULL = sem destino Unix direto */
 } LinkSocketOptions;
 
 /** Preenche as opções com os padrões de link_config.h. */

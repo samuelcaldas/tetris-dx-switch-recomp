@@ -48,6 +48,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <fcntl.h>
+#include <sys/socket.h>
 
 #ifdef __SWITCH__
 #include <netinet/in.h>
@@ -63,6 +65,34 @@ extern "C" {
 
 /** Milissegundos monotônicos (host: CLOCK_MONOTONIC; Switch: ARM ticks). */
 uint64_t link_now_ms(void);
+
+/**
+ * Marca `fd` como não-bloqueante com fcntl(F_SETFL, O_NONBLOCK).
+ * 0 = ok, -1 = erro (errno).
+ *
+ * Por que não MSG_DONTWAIT no recvfrom: o MSG_DONTWAIT da libnx vive
+ * em <sys/socket.h> sob `#if __BSD_VISIBLE`, e a newlib zera
+ * __BSD_VISIBLE quando algum macro de feature-test estrito é definido
+ * antes dos includes — link_net.c define _POSIX_C_SOURCE 199309L, o
+ * que escondia o macro e quebrava a compilação no devkitA64
+ * (CI run 47614456690: 'MSG_DONTWAIT' undeclared). O valor do macro
+ * também varia entre versões da libnx, por isso o código não depende
+ * mais dele: com o fd não-bloqueante, recvfrom(..., 0, ...) tem a
+ * mesma semântica do dreno (retorna -1/EAGAIN com a fila vazia).
+ *
+ * O fcntl é a forma suportada no Switch: o serviço bsd implementa
+ * fcntl limitado a F_GETFL e F_SETFL com O_NONBLOCK (switchbrew,
+ * Sockets services), e a libnx exporta fcntl a partir do seu driver
+ * de socket. No host é o fcntl POSIX usual. Verificado por
+ * compilação com o devkitA64 local e pela doc citada acima — não é
+ * um #define de contorno.
+ */
+static inline int link_socket_set_nonblocking(int fd) {
+    int flags = fcntl(fd, F_GETFL, 0);
+    if (flags < 0) return -1;
+    if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) return -1;
+    return 0;
+}
 
 typedef struct link_net link_net_t;
 
@@ -82,12 +112,16 @@ typedef struct LinkNetStats {
 } LinkNetStats;
 
 /**
- * Cria o canal sobre um socket UDP já aberto (`fd`, dono passa a ser o
- * canal — fechado em link_net_destroy) e o endereço do oponente.
- * `peer` é copiado. Devolve NULL em erro. O canal nasce "presente":
- * last_rx = agora (a descoberta já provou que o outro lado existe).
+ * Cria o canal sobre um socket de datagramas já aberto (`fd`, dono
+ * passa a ser o canal — fechado em link_net_destroy) e o endereço do
+ * oponente (`peer`, copiado, com seu comprimento — AF_INET no Switch e
+ * no uso real; AF_UNIX também é aceito no host, para os testes, quando
+ * o sandbox bloqueia o loopback IPv4). Devolve NULL em erro. O canal
+ * nasce "presente": last_rx = agora (a descoberta já provou que o
+ * outro lado existe).
  */
-link_net_t* link_net_create(int fd, const struct sockaddr_in* peer);
+link_net_t* link_net_create(int fd, const struct sockaddr* peer,
+                            socklen_t peer_len);
 void link_net_destroy(link_net_t* n);
 
 /** Vtable do adaptador, delegada ao canal (ver transport.h). */

@@ -45,9 +45,20 @@
 - [ ] Testar o NRO no Ryujinx: boot, título, gameplay básico e save (depende do NRO; Ryujinx 1.4.0 instalado, harness em tools/ryujinx_test.sh)
 - [ ] CI com dois jobs: host (testes) + Switch (NRO)
 
-## Fase 5 — Multiplayer (se for seguir)
-- [x] Decidir: fora do escopo, local wireless ou 2P no mesmo console — decidido 2026-12-06: **local wireless, 2 consoles (Opção B do docs/PLANO-2P.md)**; reimplementação delegada em 2026-12-06 01:52 -03. Pré-requisito Fase 0 do plano: mapear o protocolo serial do DX por trace (o protocolo documentado é do Tetris de 1989, não do DX).
-- [ ] Só entrar aqui com a Fase 3 estável.
+## Fase 5 — Multiplayer (Opção B, local wireless, 2 consoles)
+- [x] Decidir: fora do escopo, local wireless ou 2P no mesmo console — decidido 2026-12-06: **local wireless, 2 consoles (Opção B do docs/PLANO-2P.md)**; reimplementação delegada em 2026-12-06 01:52 -03.
+- [x] Fase 0 — protocolo do DX mapeado por trace (`docs/PROTOCOLO-2P-DX.md`, 2026-12-06): handshake `$DD`/`$FE`, nonce `$0A`/`$0B`, ready `$0C`/`$0D`, in-game `[lixo, altura, pausa]`, sem oponente `$FF` + timeout ~12,8 s. Não verificados: tabela de lixo, fim de round/match, peças compartilhadas, POWER.
+- [x] Fase 1 — adaptador serial virtual (`src/switch/link/serial_link.*`): SB/SC mestre/escravo, IRQ `$0058`, `$FF` sem oponente; 13 testes host OK.
+- [x] Fase 2 — transporte wireless até o host (2026-12-06): `ldn` primário + sockets fallback (`src/switch/link/ldn_transport.*`, `socket_transport.*`, `link_net.*`, `link_packet.*`); 16 testes OK; suíte completa 81 testes OK (3 runs). Spec `specs/SPEC-011-2p-wireless.md` (6 PASS, 3 PARTIAL, 2 NOT VERIFIED — todos hardware).
+- [ ] Partida VS completa entre 2 Switches em hardware (teste de ouro) — sem 2 Switches disponíveis aqui; Ryujinx não testa ldn. Checklist: parear via ldn, round completo (lixo, termômetro de altura), pausa, estrela, match até 3 estrelas, desconexão no meio (o outro volta ao menu, save intacto).
+- [ ] Rede ldn real validada — se falhar, registrar qual chamada e qual console antes de trocar para sockets.
+- [ ] Opção A (2P no mesmo console) — não feita, por decisão (B primeiro).
+
+## Repositório público (GitHub)
+
+- Repo: `samuelcaldas/tetris-dx-switch-recomp`, público, criado 2026-12-06.
+- Push concluído 2026-12-06: 133 arquivos de texto (~758 KB) na branch `main`, último commit `f0799a8d3cea9ab9de5eb0d38164e21cc2d66cf2` ("Initial codebase (11/11)"), verificado por leitura no GitHub.
+- `.github/workflows/switch.yml` enviado 2026-12-06 via `mc106475` por SSH (o app do Muse não consegue criar arquivos de workflow pela API de git trees — 403): commit `197df90` ("Add GitHub Actions Switch build workflow"), verificado por leitura no GitHub. O workflow ainda nunca rodou — não afirmar que passa até existir uma execução verde. Ele exige o secret `TETRISDX_ROM_B64` (base64 da ROM do próprio jogador) configurado no repo, senão falha com mensagem clara.
 
 ## Riscos principais
 

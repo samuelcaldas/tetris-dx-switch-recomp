@@ -14,5 +14,6 @@ Spec-driven dev: cada spec tem objetivo, não-objetivos, critérios de aceitaç�
 | SPEC-008 | Lifecycle Switch: perfil, sleep, saída | 🔴 RED |
 | SPEC-009 | Patches opcionais (estilo TetroidDX) | 🟡 rascunho — só depois de 002–007 verdes |
 | SPEC-010 | Build libnx/devkitPro + CI | 🔴 RED |
+| SPEC-011 | 2P wireless (local, 2 consoles) | 🟡 PARTIAL — host-validado; hardware pendente |
 
 Regra: uma spec só muda para verde com teste passando **e** evidência em `tests/evidence/`. Ver `docs/METODOLOGIA.md`.

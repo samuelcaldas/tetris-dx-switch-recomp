@@ -23,13 +23,22 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-if(NOT SWITCH)
+project(tetrisdx C CXX)
+
+# The devkitPro toolchain file sets CMAKE_SYSTEM_NAME=NintendoSwitch
+# and its platform file sets NINTENDO_SWITCH -- but both only exist
+# once project() has run (the toolchain file is loaded by project(),
+# not before this file is read), so the guard lives here, after
+# project(). Without the toolchain file, CMAKE_SYSTEM_NAME is the
+# host system and NINTENDO_SWITCH is unset, and this fails fast.
+# (An earlier version of this guard tested CMAKE_SYSTEM_NAME before
+# project() and failed every configure -- the toolchain file is not
+# loaded yet at that point.)
+if(NOT NINTENDO_SWITCH AND NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
     message(FATAL_ERROR
         "Switch build requires the devkitPro toolchain file: "
         "cmake -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake -S ... -B ...")
 endif()
-
-project(tetrisdx C CXX)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -129,17 +138,23 @@ add_custom_command(
     COMMENT "Generating NACP (with LocalCommunicationId for ldn 2P)"
     VERBATIM
 )
+# NOTE (2026-12-06): the --nacp argument is deliberately UNQUOTED.
+# With VERBATIM, quoting it (`--nacp="..."`) makes CMake emit
+# `--nacp=\"...\"` in the Makefile, and the shell passes the quotes
+# through literally -- elf2nro then looks for a file whose name
+# contains `"` and fails with "Failed to open input nacp!". The
+# path has no spaces, so no quoting is needed.
 add_custom_command(
     OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/tetrisdx.nro"
     COMMAND ${DEVKITPRO}/tools/bin/elf2nro
             "$<TARGET_FILE:tetrisdx.elf>"
             "${CMAKE_CURRENT_BINARY_DIR}/tetrisdx.nro"
-            --nacp="${CMAKE_CURRENT_BINARY_DIR}/tetrisdx.nacp"
+            --nacp=${CMAKE_CURRENT_BINARY_DIR}/tetrisdx.nacp
     DEPENDS tetrisdx.elf "${CMAKE_CURRENT_BINARY_DIR}/tetrisdx.nacp"
     COMMENT "Generating tetrisdx.nro"
     VERBATIM
 )
-add_custom_target(tetrisdx.nro ALL
+add_custom_target(tetrisdx_nro ALL
     DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/tetrisdx.nro"
 )
 
@@ -147,7 +162,16 @@ add_custom_target(tetrisdx.nro ALL
 # the 16-byte Nintendo logo prefix (ROM offset 0x104), a byte sequence that
 # only exists as ROM data, never as recompiled code or as a string constant
 # (the "TETRIS DX" title string is legitimately present in rom_verify.h).
-add_custom_command(TARGET tetrisdx.nro POST_BUILD
+# NOTE (2026-12-06): the target must NOT be named `tetrisdx.nro`.
+# A custom target and its output file share make's namespace: a
+# target named `tetrisdx.nro` depending on the file `tetrisdx.nro`
+# makes the file rule (elf2nro) get dropped as a circular dependency
+# -- make reported "Circular tetrisdx.nro <- tetrisdx.nro dependency
+# dropped", the build claimed [100%] with no NRO file, and only the
+# POST_BUILD leak check ran. That is why no NRO had ever been
+# produced, in any build. The target is `tetrisdx_nro`; the file
+# stays `tetrisdx.nro`.
+add_custom_command(TARGET tetrisdx_nro POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E echo
             "Checking tetrisdx.elf for embedded ROM data..."
     COMMAND python3 -c

@@ -41,16 +41,6 @@ uint64_t link_now_ms(void) {
 #endif
 }
 
-/* Tempo decorrido em ms, a prova de underflow: `now` e capturado no
- * inicio do drive, ANTES do drain; se o relogio avancar durante o
- * drain, um pacote pode carimbar last_rx/last_tx com um valor maior
- * que `now`, e `now - then` sem guarda viraria ~2^64 ms -- o que ja
- * disparou o peer-lost espuriamente nos testes host (a fila e a borda
- * COMPLETE eram descartadas no meio de um frame). */
-static uint64_t elapsed_ms(uint64_t now, uint64_t then) {
-    return now >= then ? now - then : 0;
-}
-
 /* Uma entrada da janela de envio (DATA ou COMPLETE). */
 typedef struct {
     int used;
@@ -63,7 +53,8 @@ typedef struct {
 
 struct link_net {
     int fd;
-    struct sockaddr_in peer;
+    struct sockaddr_storage peer;
+    socklen_t peer_len;
     int connected;         /* 0 após disconnect() / BYE / perda travada */
     int peer_left;         /* BYE recebido */
     int peer_lost;         /* prazo de 2 s estourado (travado) */
@@ -113,7 +104,7 @@ static int net_send_raw(link_net_t* n, const uint8_t* buf, size_t len) {
     }
 #endif
     rc = sendto(n->fd, buf, len, 0, (const struct sockaddr*)&n->peer,
-                sizeof(n->peer));
+                n->peer_len);
     if (rc < 0) return -1;
     n->stats.packets_sent++;
     n->last_tx_ms = link_now_ms();
@@ -259,8 +250,7 @@ static void net_drain_socket(link_net_t* n) {
     int i;
     for (i = 0; i < 64; i++) {
         uint8_t buf[TETRISDX_LINK_MAX_PACKET_SIZE];
-        ssize_t rc = recvfrom(n->fd, buf, sizeof(buf), MSG_DONTWAIT,
-                              NULL, NULL);
+        ssize_t rc = recvfrom(n->fd, buf, sizeof(buf), 0, NULL, NULL);
         if (rc < 0) {
             /* EAGAIN/EWOULDBLOCK = fila vazia; outro erro = ignora e
              * tenta de novo na próxima chamada (o peer-lost cobre a
@@ -271,6 +261,16 @@ static void net_drain_socket(link_net_t* n) {
         net_handle_packet(n, buf, (size_t)rc);
         if (!n->connected) return;
     }
+}
+
+/* Tempo decorrido em ms, à prova de underflow: `now` é capturado no
+ * início do drive, ANTES do drain; se o relógio avançar durante o
+ * drain, um pacote pode carimbar last_rx/last_tx com um valor maior
+ * que `now`, e `now - then` sem guarda viraria ~2^64 ms — o que já
+ * disparou o peer-lost espuriamente nos testes host (a fila e a borda
+ * COMPLETE eram descartadas no meio de um frame). */
+static uint64_t elapsed_ms(uint64_t now, uint64_t then) {
+    return now >= then ? now - then : 0;
 }
 
 static void net_retransmit(link_net_t* n, uint64_t now) {
@@ -306,14 +306,18 @@ static void net_retransmit(link_net_t* n, uint64_t now) {
 }
 
 static void net_heartbeat(link_net_t* n, uint64_t now) {
-    if (elapsed_ms(now, n->last_tx_ms) < TETRISDX_LINK_NET_HEARTBEAT_MS) return;
+    if (elapsed_ms(now, n->last_tx_ms) < TETRISDX_LINK_NET_HEARTBEAT_MS) {
+        return;
+    }
     (void)net_send_packet(n, TETRISDX_LINK_PKT_PING, n->next_pkt_seq++,
                           NULL, 0);
 }
 
 static void net_check_peer_lost(link_net_t* n, uint64_t now) {
     if (!n->connected || n->peer_lost) return;
-    if (elapsed_ms(now, n->last_rx_ms) < TETRISDX_LINK_NET_PEER_LOST_MS) return;
+    if (elapsed_ms(now, n->last_rx_ms) < TETRISDX_LINK_NET_PEER_LOST_MS) {
+        return;
+    }
     n->peer_lost = 1;
     n->connected = 0;
     n->in_count = 0;
@@ -342,14 +346,28 @@ static void link_net_drive(link_net_t* n) {
 /* API pública                                                         */
 /* ------------------------------------------------------------------ */
 
-link_net_t* link_net_create(int fd, const struct sockaddr_in* peer) {
+link_net_t* link_net_create(int fd, const struct sockaddr* peer,
+                            socklen_t peer_len) {
     link_net_t* n;
     uint64_t now;
-    if (fd < 0 || !peer) return NULL;
+    if (fd < 0 || !peer || peer_len == 0 ||
+        peer_len > sizeof(n->peer)) {
+        return NULL;
+    }
     n = (link_net_t*)calloc(1, sizeof(link_net_t));
     if (!n) return NULL;
+    /* O dreno (net_drain_socket) chama recvfrom sem select antes:
+     * o fd TEM de ser não-bloqueante. Não usar MSG_DONTWAIT no
+     * recvfrom — ver link_socket_set_nonblocking em link_net.h (o
+     * macro some quando _POSIX_C_SOURCE é definido, e varia entre
+     * versões da libnx). */
+    if (link_socket_set_nonblocking(fd) != 0) {
+        free(n);
+        return NULL;
+    }
     n->fd = fd;
-    n->peer = *peer;
+    memcpy(&n->peer, peer, peer_len);
+    n->peer_len = peer_len;
     n->connected = 1;
     n->next_pkt_seq = 1; /* 0 é reservado: nunca é um seq válido */
     now = link_now_ms();
