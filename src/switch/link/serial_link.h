@@ -158,6 +158,7 @@ typedef struct {
     uint32_t dropped_send_full;        /**< Our send dropped: pipe full. */
     uint32_t stale_dropped;            /**< Staged byte discarded at frame end. */
     uint32_t slave_missed_transfers;   /**< Slave armed but missed the clock. */
+    uint32_t dropped_overflow;       /**< Peer byte dropped: one already staged. */
 } serial_link_stats_t;
 
 /** One end of the virtual cable. */

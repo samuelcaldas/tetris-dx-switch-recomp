@@ -97,7 +97,14 @@ static void link_complete_master(serial_link_t *link) {
     link->sc &= (uint8_t)~0x80;
     link->irq_pending = 1;
     bump(&link->stats.transfers_completed);
-    /* Tell the peer the clock stopped: an armed slave completes now. */
+    /* Tell the peer the clock stopped: an armed slave completes now.
+     * Unconditional on purpose: the COMPLETE edge means the master's
+     * clock stopped, and the slave completes whenever it received
+     * the master's byte -- even if the master's own read was lost
+     * ($FF). That is the hardware semantics (see the out_of_order
+     * scenario in tests/test_serial_link.py). Frame alignment between
+     * two processes is the peer harness's job (sync marker), not the
+     * adapter's. */
     serial_transport_signal_complete(link->transport);
 }
 
@@ -225,6 +232,20 @@ void serial_link_tick(serial_link_t *link, uint32_t cycles) {
                 continue;
             }
             link->next_in_seq++;
+            if (link->has_inbound) {
+                /* FIFO: a transfer clocks in the OLDEST byte the peer
+                 * presented since the last transfer. Over the network
+                 * the peer can present several bytes during one master
+                 * transfer (it re-arms for the next frame while the
+                 * master is still on this one); keeping only the last
+                 * one let the next frame's byte overwrite this
+                 * frame's byte, desyncing the two sides for good
+                 * (host 1000 tries / 0 frames, client 1 frame -- see
+                 * the two-process flake). The extras are dropped;
+                 * the peer re-presents its byte on its next arm. */
+                bump(&link->stats.dropped_overflow);
+                continue;
+            }
             link->inbound = wire.data;
             link->has_inbound = 1;
         }

@@ -347,6 +347,40 @@ HARNESS_PEER_C = r"""
  * necessárias. */
 static void usage(void) { fprintf(stderr, "bad args\n"); exit(2); }
 
+/* Sincronizacao SO de teste (nao e comportamento do produto): os dois
+ * processos tem relogios independentes e o host nao tem sinal in-band
+ * de que o cliente completou um frame -- sem ritmo, o host avancaria
+ * para o byte do frame N+1 enquanto o cliente ainda espera o byte do
+ * frame N, e nenhum dos dois completaria (desincronizacao de fase,
+ * observada nos testes). O cliente escreve o indice do ultimo frame
+ * que completou; o host espera por ele antes de mandar o byte do
+ * proximo frame. O transporte em si nao usa este arquivo. */
+static void write_frame_marker(const char *dir, int frame) {
+    char path[512];
+    FILE *f;
+    if (!dir) return;
+    snprintf(path, sizeof(path), "%s/client-frame", dir);
+    f = fopen(path, "w");
+    if (!f) return;
+    fprintf(f, "%d\n", frame);
+    fclose(f);
+}
+
+/* Leitura unica do marcador (sem espera, sem drive): usada pela espera
+ * ativa do host, que dirige o canal com os proprios exchanges. */
+static int client_frame_is(const char *dir, int frame) {
+    char path[512];
+    FILE *f;
+    int v = -1;
+    if (!dir) return 1;
+    snprintf(path, sizeof(path), "%s/client-frame", dir);
+    f = fopen(path, "r");
+    if (!f) return 0;
+    if (fscanf(f, "%d", &v) != 1) v = -1;
+    fclose(f);
+    return v >= frame;
+}
+
 static int slave_wait_irq(serial_link_t *link, int timeout_ms) {
     int waited = 0;
     while (waited < timeout_ms) {
@@ -362,6 +396,7 @@ int main(int argc, char **argv) {
     int is_host = -1;
     int local_port = 0, remote_port = 0, frames = 8, drop_next = 0;
     int exit_after = -1; const char *exit_mode = "bye";
+    const char *sync_dir = NULL;
     LinkSocketOptions opts;
     serial_transport_t *t = NULL;
     serial_link_t *link = NULL;
@@ -380,6 +415,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--drop-next") == 0 && i + 1 < argc) drop_next = atoi(argv[++i]);
         else if (strcmp(argv[i], "--exit-after") == 0 && i + 1 < argc) exit_after = atoi(argv[++i]);
         else if (strcmp(argv[i], "--exit-mode") == 0 && i + 1 < argc) exit_mode = argv[++i];
+        else if (strcmp(argv[i], "--sync-dir") == 0 && i + 1 < argc) sync_dir = argv[++i];
         else usage();
     }
     if (!local_port || !remote_port || frames <= 0 || frames > 512) usage();
@@ -401,12 +437,19 @@ int main(int argc, char **argv) {
         uint8_t my_byte = is_host ? (hs[i % 8] ^ (uint8_t)(i & 0xFF))
                                   : (uint8_t)(0xA0 + (i % 16));
         int done = 0;
-        for (int attempt = 0; attempt < 200 && !done; attempt++) {
+        /* 1000 tentativas (~3 s) por frame: o outro processo pode
+         * demorar a armar sob contencao de CPU; sem o break por
+         * peer_present abaixo, um oponente morto custaria 3 s/frame
+         * no host e 40 s/frame no cliente (200 ms x 200). */
+        for (int attempt = 0; attempt < 1000 && !done; attempt++) {
             tries_total++;
             if (is_host) {
                 uint8_t got = serial_link_exchange(link, my_byte);
                 if (got == want_peer) done = 1;
-                else usleep(3000);
+                else {
+                    if (!serial_link_peer_present(link)) break;
+                    usleep(3000);
+                }
             } else {
                 serial_link_write_sb(link, my_byte);
                 serial_link_write_sc(link, 0x80); /* arma + envia */
@@ -414,6 +457,16 @@ int main(int argc, char **argv) {
                     serial_link_read_sb(link) == want_peer) {
                     done = 1;
                 } else {
+                    /* Ack sempre: a IRQ fica latada ate o jogo ackar
+                     * (hardware). Sem isto, depois de um transfer
+                     * com o byte errado a IRQ velha faz slave_wait_irq
+                     * voltar na hora para sempre, o cliente gira as
+                     * 1000 tentativas sem esperar um transfer novo e
+                     * nunca completa o frame. */
+                    serial_link_ack_irq(link);
+                    /* Oponente sumiu (BYE ou prazo de 2 s): nao ha
+                     * por que insistir -- o jogo volta ao menu. */
+                    if (!serial_link_peer_present(link)) break;
                     usleep(3000);
                 }
             }
@@ -423,6 +476,7 @@ int main(int argc, char **argv) {
         serial_link_ack_irq(link);
         serial_link_end_frame(link);
         frames_done++;
+        if (!is_host) write_frame_marker(sync_dir, i);
         if (exit_after >= 0 && frames_done >= exit_after) {
             if (strcmp(exit_mode, "bye") == 0) {
                 serial_transport_disconnect(t);
@@ -441,6 +495,26 @@ int main(int argc, char **argv) {
                 _exit(0);
             }
         }
+        /* Host: so manda o byte do proximo frame depois que o cliente
+         * completou este -- e continua trocando o byte deste frame
+         * enquanto espera: se o DATA/COMPLETE deste frame se perdeu, o
+         * adaptador do cliente descartou as copias por seq fora de ordem
+         * e so uma copia nova, com seq fresco, faz ele completar. Parar
+         * de mandar aqui travava o cliente no frame. */
+        if (is_host && sync_dir != NULL && i + 1 < frames) {
+            int waited = 0, advanced = 0;
+            while (waited < 5000 && !advanced) {
+                if (client_frame_is(sync_dir, i)) { advanced = 1; break; }
+                /* Oponente sumiu durante a espera: desiste na hora. */
+                if (!serial_link_peer_present(link)) { ok = 0; break; }
+                (void)serial_link_exchange(link, my_byte);
+                if (client_frame_is(sync_dir, i)) advanced = 1;
+                usleep(3000);
+                waited += 3;
+            }
+            if (!ok) break;
+            if (!advanced) { ok = 0; break; }
+        }
     }
     /* Depois dos frames, observa o oponente por até 5 s (para os
      * testes de desconexão: o cliente precisa ver o host sumir). */
@@ -448,8 +522,16 @@ int main(int argc, char **argv) {
         if (!serial_link_peer_present(link)) { peer_lost = 1; break; }
         usleep(100000);
     }
-    printf("{\"connected\": 1, \"frames_done\": %d, \"ok\": %d, \"peer_lost\": %d, \"tries\": %d, \"sent\": [",
-           frames_done, ok, peer_lost, tries_total);
+    { serial_link_stats_t st;
+      serial_link_stats(link, &st);
+    printf("{\"connected\": 1, \"frames_done\": %d, \"ok\": %d, \"peer_lost\": %d, \"tries\": %d, \"stats\": {\"completed\": %u, \"bytes_sent\": %u, \"bytes_received\": %u, \"missed_no_peer\": %u, \"missed_late_peer\": %u, \"dropped_out_of_order\": %u, \"dropped_idle\": %u, \"dropped_send_full\": %u, \"stale_dropped\": %u, \"slave_missed\": %u, \"dropped_overflow\": %u}, \"sent\": [",
+           frames_done, ok, peer_lost, tries_total,
+             st.transfers_completed, st.bytes_sent, st.bytes_received,
+             st.missed_no_peer, st.missed_late_peer,
+             st.dropped_out_of_order, st.dropped_idle,
+             st.dropped_send_full, st.stale_dropped,
+             st.slave_missed_transfers, st.dropped_overflow);
+    }
     for (int i = 0; i < n_sent; i++) printf("%s%d", i ? "," : "", sent[i]);
     printf("], \"recv\": [");
     for (int i = 0; i < n_recv; i++) printf("%s%d", i ? "," : "", recv[i]);
@@ -535,7 +617,7 @@ class TestLinkTransportHost(unittest.TestCase):
         self.assertEqual(d.get("ok_link_net_retransmit_happened"), 1)
         self.assertGreater(d.get("link_net_retransmits", 0), 0)
         self.assertEqual(d.get("link_net_bytes_recv"), 9)
-        self.assertEqual(d.get("ok_complete_send"), 1)
+        self.assertEqual(d.get("ok_link_net_complete_send"), 1)
         self.assertEqual(d.get("ok_complete_before_byte_not_ready"), 1)
         self.assertEqual(d.get("ok_complete_byte_arrives"), 1)
         self.assertEqual(d.get("ok_complete_after_byte_ready"), 1)
@@ -572,10 +654,11 @@ class TestLinkTransportSocketsTwoProcesses(unittest.TestCase):
                   exit_mode="bye", timeout=60):
         host_port = _free_port()
         client_port = _free_port()
+        pair_dir = tempfile.mkdtemp(prefix="tdx-pair-", dir=self.tmp)
         host = subprocess.Popen(
             [str(self.peer), "host", "--local-port", str(host_port),
              "--remote-port", str(client_port), "--frames", str(frames),
-             "--drop-next", str(drop_next)] +
+             "--drop-next", str(drop_next), "--sync-dir", pair_dir] +
             (["--exit-after", str(exit_after), "--exit-mode", exit_mode]
              if exit_after >= 0 else []),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -583,7 +666,8 @@ class TestLinkTransportSocketsTwoProcesses(unittest.TestCase):
         time.sleep(0.3)
         client = subprocess.Popen(
             [str(self.peer), "client", "--local-port", str(client_port),
-             "--remote-port", str(host_port), "--frames", str(frames)],
+             "--remote-port", str(host_port), "--frames", str(frames),
+             "--sync-dir", pair_dir],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             h_out, h_err = host.communicate(timeout=timeout)

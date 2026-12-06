@@ -41,6 +41,16 @@ uint64_t link_now_ms(void) {
 #endif
 }
 
+/* Tempo decorrido em ms, a prova de underflow: `now` e capturado no
+ * inicio do drive, ANTES do drain; se o relogio avancar durante o
+ * drain, um pacote pode carimbar last_rx/last_tx com um valor maior
+ * que `now`, e `now - then` sem guarda viraria ~2^64 ms -- o que ja
+ * disparou o peer-lost espuriamente nos testes host (a fila e a borda
+ * COMPLETE eram descartadas no meio de um frame). */
+static uint64_t elapsed_ms(uint64_t now, uint64_t then) {
+    return now >= then ? now - then : 0;
+}
+
 /* Uma entrada da janela de envio (DATA ou COMPLETE). */
 typedef struct {
     int used;
@@ -269,7 +279,8 @@ static void net_retransmit(link_net_t* n, uint64_t now) {
         net_window_t* w = &n->window[i];
         uint8_t payload[2];
         if (!w->used) continue;
-        if (now - w->last_sent_ms < TETRISDX_LINK_NET_RETRANSMIT_MS) {
+        if (elapsed_ms(now, w->last_sent_ms) <
+            TETRISDX_LINK_NET_RETRANSMIT_MS) {
             continue;
         }
         payload[0] = w->adapter_seq;
@@ -281,7 +292,8 @@ static void net_retransmit(link_net_t* n, uint64_t now) {
         }
     }
     if (n->complete.used &&
-        now - n->complete.last_sent_ms >= TETRISDX_LINK_NET_RETRANSMIT_MS) {
+        elapsed_ms(now, n->complete.last_sent_ms) >=
+            TETRISDX_LINK_NET_RETRANSMIT_MS) {
         uint8_t payload[1];
         payload[0] = n->complete.adapter_seq;
         if (net_send_packet(n, TETRISDX_LINK_PKT_COMPLETE,
@@ -294,14 +306,14 @@ static void net_retransmit(link_net_t* n, uint64_t now) {
 }
 
 static void net_heartbeat(link_net_t* n, uint64_t now) {
-    if (now - n->last_tx_ms < TETRISDX_LINK_NET_HEARTBEAT_MS) return;
+    if (elapsed_ms(now, n->last_tx_ms) < TETRISDX_LINK_NET_HEARTBEAT_MS) return;
     (void)net_send_packet(n, TETRISDX_LINK_PKT_PING, n->next_pkt_seq++,
                           NULL, 0);
 }
 
 static void net_check_peer_lost(link_net_t* n, uint64_t now) {
     if (!n->connected || n->peer_lost) return;
-    if (now - n->last_rx_ms < TETRISDX_LINK_NET_PEER_LOST_MS) return;
+    if (elapsed_ms(now, n->last_rx_ms) < TETRISDX_LINK_NET_PEER_LOST_MS) return;
     n->peer_lost = 1;
     n->connected = 0;
     n->in_count = 0;
