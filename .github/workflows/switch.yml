@@ -3,27 +3,35 @@
 # Builds the Switch NRO (homebrew, libnx/devkitPro) in the official
 # devkitPro container and runs the host test suite in a separate job.
 #
-# PREREQUISITE — ROM secret (TODO, must be configured by a maintainer):
+# PREREQUISITE — ROM secrets (configured 2026-12-06 by the maintainer):
 #   The build needs the player's own Tetris DX ROM to generate the C
 #   project with GB Recompiled (SPEC-001 / SPEC-010 AC-010.2). The ROM is
 #   NEVER committed to the repo (see .gitignore: rom/original/) and is
-#   NEVER uploaded as an artifact. Instead, a maintainer creates a
-#   repository secret named TETRISDX_ROM_B64 containing the base64 of
-#   their own dump:
-#       base64 -w0 "rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc"
-#   and pastes the output as the secret value (Settings -> Secrets and
-#   variables -> Actions -> New repository secret).
-#   The workflow decodes it to rom/original/..., verifies it with
-#   tools/check_rom.py (SHA-256 pinned in SPEC-001), and fails loudly if
-#   the secret is missing or the ROM does not match. Pull requests from
-#   forks cannot read repository secrets, so the switch-build job (and
-#   the ROM-gated part of host-tests) will fail on fork PRs with a clear
-#   message — that is expected, not a bug.
+#   NEVER uploaded as an artifact. A single GitHub secret cannot hold it:
+#   the base64 ROM is ~699 KB and GitHub caps a secret value well below
+#   64 KB in practice (verified 2026-12-06: 49,152 chars -> HTTP 422
+#   "Value is too large"; 40,000 chars works). So the ROM is stored
+#   gzip-compressed and base64-encoded, split into 4 secrets of at most
+#   40,000 characters each:
+#       TETRISDX_ROM_GZ_B64_01 / _02 / _03 / _04
+#   Recreated from the verified ROM (SHA-256 pinned in SPEC-001) with:
+#       gzip -9 -c "rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc" \
+#         | base64 -w0 | split -C 40000 -d - /tmp/rom-part-
+#   and each part set with `gh secret set TETRISDX_ROM_GZ_B64_0N < part`.
+#   The workflow concatenates the parts, base64-decodes and gunzips
+#   them to rom/original/..., verifies it with tools/check_rom.py
+#   (SHA-256 pinned in SPEC-001), and fails loudly if any secret is
+#   missing or the ROM does not match. Pull requests from forks cannot
+#   read repository secrets, so the switch-build job (and the ROM-gated
+#   part of host-tests) will fail on fork PRs with a clear message —
+#   that is expected, not a bug.
 #   TODO: if fork-PR builds matter, split host-tests into a ROM-free
 #   subset (unittest excluding tests/test_rom_identity.py) that can run
 #   without the secret.
 #
-# STATUS: this workflow has NEVER run (2026-12-06). Do not claim it
+# STATUS: first run 2026-12-06 (run 47612830448) FAILED — secret missing
+# (by design) and `aarch64-none-elf-gcc` not on PATH / DEVKITA64 unset
+# in the container (both fixed in this revision). Do not claim it
 # passes until a green run exists. Known first-run risks are marked
 # TODO below.
 #
@@ -104,18 +112,22 @@ jobs:
 
       # Same ROM secret as the Switch job (see header). Fails with a
       # clear message if the secret was never configured.
-      - name: Restore ROM from secret (TETRISDX_ROM_B64)
+      - name: Restore ROM from secrets (TETRISDX_ROM_GZ_B64_01..04)
         env:
-          TETRISDX_ROM_B64: ${{ secrets.TETRISDX_ROM_B64 }}
+          TETRISDX_ROM_GZ_B64_01: ${{ secrets.TETRISDX_ROM_GZ_B64_01 }}
+          TETRISDX_ROM_GZ_B64_02: ${{ secrets.TETRISDX_ROM_GZ_B64_02 }}
+          TETRISDX_ROM_GZ_B64_03: ${{ secrets.TETRISDX_ROM_GZ_B64_03 }}
+          TETRISDX_ROM_GZ_B64_04: ${{ secrets.TETRISDX_ROM_GZ_B64_04 }}
         run: |
-          if [ -z "$TETRISDX_ROM_B64" ]; then
-            echo "::error::Repository secret TETRISDX_ROM_B64 is not set."
-            echo "A maintainer must add it (base64 of their own Tetris DX dump)."
+          if [ -z "$TETRISDX_ROM_GZ_B64_01" ] || [ -z "$TETRISDX_ROM_GZ_B64_02" ] || [ -z "$TETRISDX_ROM_GZ_B64_03" ] || [ -z "$TETRISDX_ROM_GZ_B64_04" ]; then
+            echo "::error::Repository secrets TETRISDX_ROM_GZ_B64_01..04 are not all set."
+            echo "A maintainer must add them (gzip+base64 of their own Tetris DX dump, split in 4)."
             echo "See the header comment of .github/workflows/switch.yml."
             exit 1
           fi
           mkdir -p rom/original
-          printf '%s' "$TETRISDX_ROM_B64" | base64 -d > "$ROM_PATH"
+          printf '%s' "$TETRISDX_ROM_GZ_B64_01$TETRISDX_ROM_GZ_B64_02$TETRISDX_ROM_GZ_B64_03$TETRISDX_ROM_GZ_B64_04" \
+            | base64 -d | gzip -d > "$ROM_PATH"
           ls -l "$ROM_PATH"
 
       - name: Verify ROM identity (SPEC-001)
@@ -136,6 +148,13 @@ jobs:
     container:
       # Pinned by tag + manifest digest (see header comment).
       image: devkitpro/devkita64:20260219@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+    # First run (2026-12-06, run 47612830448) showed the container does
+    # NOT set DEVKITA64 and does NOT put the AArch64 gcc on PATH
+    # (aarch64-none-elf-gcc: not found, DEVKITA64 empty), even though
+    # DEVKITPRO=/opt/devkitpro is set. Set both here so every step —
+    # including the CMake toolchain file — sees the toolchain.
+    env:
+      DEVKITA64: /opt/devkitpro/devkitA64
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -147,6 +166,7 @@ jobs:
       # root) and record the versions in build/TOOLCHAIN.md.
       - name: Check toolchain in container
         run: |
+          export PATH="$DEVKITA64/bin:$PATH"
           echo "DEVKITPRO=$DEVKITPRO"
           echo "DEVKITA64=$DEVKITA64"
           aarch64-none-elf-gcc --version
@@ -159,18 +179,22 @@ jobs:
             || pacman -Q devkitA64 libnx switch-sdl2 switch-mesa) \
             | tee toolchain-versions.txt
 
-      - name: Restore ROM from secret (TETRISDX_ROM_B64)
+      - name: Restore ROM from secrets (TETRISDX_ROM_GZ_B64_01..04)
         env:
-          TETRISDX_ROM_B64: ${{ secrets.TETRISDX_ROM_B64 }}
+          TETRISDX_ROM_GZ_B64_01: ${{ secrets.TETRISDX_ROM_GZ_B64_01 }}
+          TETRISDX_ROM_GZ_B64_02: ${{ secrets.TETRISDX_ROM_GZ_B64_02 }}
+          TETRISDX_ROM_GZ_B64_03: ${{ secrets.TETRISDX_ROM_GZ_B64_03 }}
+          TETRISDX_ROM_GZ_B64_04: ${{ secrets.TETRISDX_ROM_GZ_B64_04 }}
         run: |
-          if [ -z "$TETRISDX_ROM_B64" ]; then
-            echo "::error::Repository secret TETRISDX_ROM_B64 is not set."
-            echo "A maintainer must add it (base64 of their own Tetris DX dump)."
+          if [ -z "$TETRISDX_ROM_GZ_B64_01" ] || [ -z "$TETRISDX_ROM_GZ_B64_02" ] || [ -z "$TETRISDX_ROM_GZ_B64_03" ] || [ -z "$TETRISDX_ROM_GZ_B64_04" ]; then
+            echo "::error::Repository secrets TETRISDX_ROM_GZ_B64_01..04 are not all set."
+            echo "A maintainer must add them (gzip+base64 of their own Tetris DX dump, split in 4)."
             echo "See the header comment of .github/workflows/switch.yml."
             exit 1
           fi
           mkdir -p rom/original
-          printf '%s' "$TETRISDX_ROM_B64" | base64 -d > "$ROM_PATH"
+          printf '%s' "$TETRISDX_ROM_GZ_B64_01$TETRISDX_ROM_GZ_B64_02$TETRISDX_ROM_GZ_B64_03$TETRISDX_ROM_GZ_B64_04" \
+            | base64 -d | gzip -d > "$ROM_PATH"
           ls -l "$ROM_PATH"
 
       - name: Verify ROM identity (SPEC-001)
