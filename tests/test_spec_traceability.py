@@ -12,9 +12,9 @@ SPECS = sorted((ROOT / "specs").glob("SPEC-*.md"))
 
 
 class TestSpecTraceability(unittest.TestCase):
-    def test_all_ten_specs_exist(self):
+    def test_all_eleven_specs_exist(self):
         ids = [re.match(r"SPEC-\d+", p.name).group(0) for p in SPECS]
-        self.assertEqual(ids, [f"SPEC-{i:03d}" for i in range(1, 11)])
+        self.assertEqual(ids, [f"SPEC-{i:03d}" for i in range(1, 12)])
 
     def test_each_spec_has_acceptance_criteria_and_tests(self):
         for spec in SPECS:
