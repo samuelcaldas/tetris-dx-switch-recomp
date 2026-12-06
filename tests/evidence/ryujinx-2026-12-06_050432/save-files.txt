@@ -1,0 +1,15 @@
+./system/Profiles.json
+./Config.json
+./bis/system/save/8000000000000000/.lock
+./bis/system/save/8000000000000000/ExtraData1
+./bis/system/save/8000000000000000/1/lastPublishedId
+./bis/system/save/8000000000000000/1/imkvdb.arc
+./bis/system/save/8000000000000000/ExtraData0
+./bis/system/save/8000000000000000/0/lastPublishedId
+./bis/system/save/8000000000000000/0/imkvdb.arc
+./bis/system/save/8000000000000030/.lock
+./bis/system/save/8000000000000030/ExtraData1
+./bis/system/save/8000000000000030/1/MiiDatabase.dat
+./bis/system/save/8000000000000030/ExtraData0
+./bis/system/save/8000000000000030/0/MiiDatabase.dat
+./gamecontrollerdb.txt

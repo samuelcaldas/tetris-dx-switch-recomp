@@ -1,0 +1,43 @@
+00:00:00.041 |N| Application ReloadConfig: No configuration file found. Saving default configuration to: /home/[redacted]/runs/ryujinx-2026-12-06_050556/data/Config.json
+00:00:00.207 |I| Configuration LogValueChange: EnableFileLog set to: True
+00:00:00.615 |I| Configuration LogValueChange: ResScale set to: 1
+00:00:00.705 |I| Configuration LogValueChange: ResScaleCustom set to: 1
+00:00:00.705 |I| Configuration LogValueChange: MaxAnisotropy set to: -1
+00:00:00.711 |I| Configuration LogValueChange: AspectRatio set to: Fixed16x9
+00:00:02.003 |I| Configuration LogValueChange: PreferredGpu set to: 
+00:00:02.121 |I| Configuration LogValueChange: Language set to: AmericanEnglish
+00:00:02.142 |I| Configuration LogValueChange: Region set to: USA
+00:00:02.142 |I| Configuration LogValueChange: TimeZone set to: UTC
+00:00:02.205 |I| Configuration LogValueChange: EnableDockedMode set to: True
+00:00:02.332 |I| Configuration LogValueChange: CustomVSyncInterval set to: 120
+00:00:02.333 |I| Configuration LogValueChange: EnableShaderCache set to: True
+00:00:02.333 |I| Configuration LogValueChange: EnableMacroHLE set to: True
+00:00:02.353 |I| Configuration LogValueChange: ScalingFilterLevel set to: 80
+00:00:02.353 |I| Configuration LogValueChange: EnablePtc set to: True
+00:00:02.353 |I| Configuration LogValueChange: EnableFsIntegrityChecks set to: True
+00:00:02.443 |I| Configuration LogValueChange: AudioBackend set to: SDL3
+00:00:02.443 |I| Configuration LogValueChange: AudioVolume set to: 1
+00:00:02.514 |I| Configuration LogValueChange: MemoryManagerMode set to: HostMappedUnsafe
+00:00:02.523 |I| Configuration LogValueChange: UseHypervisor set to: True
+00:00:02.530 |I| Configuration LogValueChange: LdnPassphrase set to: 
+00:00:02.530 |I| Configuration LogValueChange: LdnServer set to: 
+00:00:02.563 |I| Configuration LogValueChange: GdbStubPort set to: 55555
+00:00:08.705 |N| Application PrintSplash:    ___                 __    _              
+00:00:08.705 |N| Application PrintSplash:   / _ \  __ __ __ __  / /   (_)  ___   ___ _
+00:00:08.705 |N| Application PrintSplash:  / , _/ / // // // / / _ \ / /  / _ \ / _ `/
+00:00:08.705 |N| Application PrintSplash: /_/|_|  \_, / \_,_/ /_.__//_/  /_//_/ \_, / 
+00:00:08.705 |N| Application PrintSplash:        /___/                         /___/  
+00:00:08.705 |N| Application PrintSplash: 
+00:00:08.705 |N| Application PrintSplash: Cooked fresh since 2018!
+00:00:08.706 |N| Application PrintSplash: 
+00:00:08.707 |N| Application PrintSystemInfo: Ryujinx Version: 1.4.0
+00:00:08.707 |N| Application PrintSystemInfo: .NET Runtime: .NET 10.0.10
+00:00:08.832 |N| Application PrintSystemInfo: Operating System: Ubuntu 24.04.5 LTS (X64)
+00:00:08.832 |N| Application PrintSystemInfo: CPU: AMD EPYC 9D25 126-Core Processor ; 4 logical
+00:00:08.910 |N| Application PrintSystemInfo: RAM: Total 7.7 GiB ; Available 0.8 GiB
+00:00:08.930 |N| Application PrintSystemInfo: Logs Enabled: Info, Warning, Error, Guest, Stub
+00:00:08.934 |N| Application PrintSystemInfo: Launch Mode: Custom Path /home/[redacted]/runs/ryujinx-2026-12-06_050556/data
+00:00:26.701 |I| Application UpdateGamepadDb: Updated gamepad database.
+
+Session terminated, killing shell... ...killed.
+RYUJINX_EXIT=124

@@ -1,0 +1,10 @@
+./Config.json
+./bis/system/save/8000000000000000/.lock
+./bis/system/save/8000000000000000/0/imkvdb.arc
+./bis/system/save/8000000000000000/0/lastPublishedId
+./bis/system/save/8000000000000000/1/imkvdb.arc
+./bis/system/save/8000000000000000/1/lastPublishedId
+./bis/system/save/8000000000000000/ExtraData0
+./bis/system/save/8000000000000000/ExtraData1
+./gamecontrollerdb.txt
+./system/Profiles.json

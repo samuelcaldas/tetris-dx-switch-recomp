@@ -1,0 +1,179 @@
+00:00:00.020 |N| Application PrintSplash:    ___                 __    _              
+00:00:00.103 |N| Application PrintSplash:   / _ \  __ __ __ __  / /   (_)  ___   ___ _
+00:00:00.103 |N| Application PrintSplash:  / , _/ / // // // / / _ \ / /  / _ \ / _ `/
+00:00:00.104 |N| Application PrintSplash: /_/|_|  \_, / \_,_/ /_.__//_/  /_//_/ \_, / 
+00:00:00.104 |N| Application PrintSplash:        /___/                         /___/  
+00:00:00.104 |E| Application PrintSplash: Failed to fetch Splash Text! Splash JSON is invalid!
+00:00:00.105 |N| Application PrintSystemInfo: Ryujinx Version: 1.4.0
+00:00:00.105 |N| Application PrintSystemInfo: .NET Runtime: .NET 10.0.10
+00:00:00.396 |N| Application PrintSystemInfo: Operating System: Ubuntu 24.04.5 LTS (X64)
+00:00:00.396 |N| Application PrintSystemInfo: CPU: AMD EPYC 9D25 126-Core Processor ; 4 logical
+00:00:00.414 |N| Application PrintSystemInfo: RAM: Total 7.7 GiB ; Available 0.6 GiB
+00:00:00.486 |N| Application PrintSystemInfo: Logs Enabled: Info, Warning, Error, Trace
+00:00:00.489 |N| Application PrintSystemInfo: Launch Mode: UserProfile
+00:00:00.596 |E| Application Load: Keys not found
+00:00:00.603 |N| Application ReloadConfig: No configuration file found. Saving default configuration to: /home/[redacted]/runs/ryujinx-2026-12-06_050432/data/Config.json
+00:00:00.619 |I| Configuration LogValueChange: EnableFileLog set to: True
+00:00:00.683 |I| Configuration LogValueChange: ResScale set to: 1
+00:00:00.693 |I| Configuration LogValueChange: ResScaleCustom set to: 1
+00:00:00.693 |I| Configuration LogValueChange: MaxAnisotropy set to: -1
+00:00:00.699 |I| Configuration LogValueChange: AspectRatio set to: Fixed16x9
+00:00:01.413 |I| Configuration LogValueChange: PreferredGpu set to: 
+00:00:01.419 |I| Configuration LogValueChange: Language set to: AmericanEnglish
+00:00:01.482 |I| Configuration LogValueChange: Region set to: USA
+00:00:01.482 |I| Configuration LogValueChange: TimeZone set to: UTC
+00:00:01.487 |I| Configuration LogValueChange: EnableDockedMode set to: True
+00:00:01.584 |I| Configuration LogValueChange: CustomVSyncInterval set to: 120
+00:00:01.585 |I| Configuration LogValueChange: EnableShaderCache set to: True
+00:00:01.585 |I| Configuration LogValueChange: EnableMacroHLE set to: True
+00:00:01.594 |I| Configuration LogValueChange: ScalingFilterLevel set to: 80
+00:00:01.594 |I| Configuration LogValueChange: EnablePtc set to: True
+00:00:01.594 |I| Configuration LogValueChange: EnableFsIntegrityChecks set to: True
+00:00:01.602 |I| Configuration LogValueChange: AudioBackend set to: SDL3
+00:00:01.602 |I| Configuration LogValueChange: AudioVolume set to: 1
+00:00:01.611 |I| Configuration LogValueChange: MemoryManagerMode set to: HostMappedUnsafe
+00:00:01.679 |I| Configuration LogValueChange: UseHypervisor set to: True
+00:00:01.685 |I| Configuration LogValueChange: LdnPassphrase set to: 
+00:00:01.685 |I| Configuration LogValueChange: LdnServer set to: 
+00:00:01.699 |I| Configuration LogValueChange: GdbStubPort set to: 55555
+00:00:10.333 |I| Application UpdateGamepadDb: Updated gamepad database.
+00:00:10.489 |I| Application HandlePlayerConfiguration: Player2 not configured
+00:00:10.489 |I| Application HandlePlayerConfiguration: Player3 not configured
+00:00:10.489 |I| Application HandlePlayerConfiguration: Player4 not configured
+00:00:10.489 |I| Application HandlePlayerConfiguration: Player5 not configured
+00:00:10.489 |I| Application HandlePlayerConfiguration: Player6 not configured
+00:00:10.489 |I| Application HandlePlayerConfiguration: Player7 not configured
+00:00:10.489 |I| Application HandlePlayerConfiguration: Player8 not configured
+00:00:10.489 |I| Configuration Load: Skipping handheld configuration as there are already other players configured.
+00:00:00.098 |I| Gpu : Backend Threading (Auto): True
+00:00:01.308 |N| Application LoadApplication: Using Firmware Version: 
+00:00:01.370 |I| Application LoadApplication: Loading as Homebrew.
+00:00:01.388 |E| Application LoadApplication: The specified file is not supported by Ryujinx.
+00:00:02.078 |E| HLE.OsThread.17 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Lbl.LblIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Lbl/LblIpcServer.cs:line 26
+   at Ryujinx.Horizon.Lbl.LblMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Lbl/LblMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.081 |E| HLE.OsThread.11 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Audio.AudioUserIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Audio/AudioUserIpcServer.cs:line 27
+   at Ryujinx.Horizon.Audio.AudioMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Audio/AudioMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.081 |E| HLE.OsThread.10 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Arp.ArpIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Arp/ArpIpcServer.cs:line 34
+   at Ryujinx.Horizon.Arp.ArpMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Arp/ArpMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.081 |E| HLE.OsThread.24 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Srepo.SrepoIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Srepo/SrepoIpcServer.cs:line 28
+   at Ryujinx.Horizon.Srepo.SrepoMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Srepo/SrepoMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.081 |E| HLE.OsThread.25 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Ptm.TsIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ptm/TsIpcServer.cs:line 26
+   at Ryujinx.Horizon.Ptm.TsMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ptm/TsMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.081 |E| HLE.OsThread.27 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Wlan.WlanIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Wlan/WlanIpcServer.cs:line 31
+   at Ryujinx.Horizon.Wlan.WlanMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Wlan/WlanMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.081 |E| HLE.OsThread.13 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Friends.FriendsIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Friends/FriendsIpcServer.cs:line 26
+   at Ryujinx.Horizon.Friends.FriendsMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Friends/FriendsMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.081 |E| HLE.OsThread.16 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Ins.InsIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ins/InsIpcServer.cs:line 27
+   at Ryujinx.Horizon.Ins.InsMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ins/InsMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.18 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.LogManager.LmIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/LogManager/LmIpcServer.cs:line 26
+   at Ryujinx.Horizon.LogManager.LmMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/LogManager/LmMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.14 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Hshl.HshlIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Hshl/HshlIpcServer.cs:line 27
+   at Ryujinx.Horizon.Hshl.HshlMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Hshl/HshlMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.19 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.MmNv.MmNvIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/MmNv/MmNvIpcServer.cs:line 26
+   at Ryujinx.Horizon.MmNv.MmNvMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/MmNv/MmNvMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.23 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Psc.PscIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Psc/PscIpcServer.cs:line 29
+   at Ryujinx.Horizon.Psc.PscMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Psc/PscMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.21 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Ovln.OvlnIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ovln/OvlnIpcServer.cs:line 28
+   at Ryujinx.Horizon.Ovln.OvlnMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ovln/OvlnMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.22 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Prepo.PrepoIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Prepo/PrepoIpcServer.cs:line 31
+   at Ryujinx.Horizon.Prepo.PrepoMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Prepo/PrepoMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.12 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Bcat.BcatIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Bcat/BcatIpcServer.cs:line 27
+   at Ryujinx.Horizon.Bcat.BcatMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Bcat/BcatMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.20 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Ngc.NgcIpcServer.Initialize(IFsClient fsClient) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ngc/NgcIpcServer.cs:line 29
+   at Ryujinx.Horizon.Ngc.NgcMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Ngc/NgcMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.15 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Audio.HwopusIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Audio/HwopusIpcServer.cs:line 26
+   at Ryujinx.Horizon.Audio.HwopusMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Audio/HwopusMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+00:00:02.082 |E| HLE.OsThread.26 Application : Unhandled exception caught: Ryujinx.Horizon.Common.InvalidResultException: Unexpected result code SessionClosed returned.
+   at Ryujinx.Horizon.Common.Result.ThrowInvalidResult() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 110
+   at Ryujinx.Horizon.Common.Result.AbortOnFailure() in /workspace/projects/Ryubing/src/Ryujinx.Horizon.Common/Result.cs:line 84
+   at Ryujinx.Horizon.Usb.UsbIpcServer.Initialize() in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Usb/UsbIpcServer.cs:line 44
+   at Ryujinx.Horizon.Usb.UsbMain.Main(ServiceTable serviceTable) in /workspace/projects/Ryubing/src/Ryujinx.Horizon/Usb/UsbMain.cs:line 9
+   at Ryujinx.HLE.HOS.Kernel.Threading.KThread.ThreadStart() in /workspace/projects/Ryubing/src/Ryujinx.HLE/HOS/Kernel/Threading/KThread.cs:line 1310
+   at System.Threading.Thread.StartCallback()
+Aborted
+RYUJINX_EXIT=134
