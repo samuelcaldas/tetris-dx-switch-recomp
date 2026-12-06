@@ -1,1 +1,129 @@
-{"ac_status":{"AC-011.1":"PASS — protocolo do DX mapeado por trace (30+ runs, docs/PROTOCOLO-2P-DX.md)","AC-011.10":"PASS — regressao 1P: 81 testes OK, 3 runs","AC-011.11":"NOT VERIFIED — partida VS completa entre 2 Switches; sem hardware disponivel; Ryujinx nao testa ldn","AC-011.2":"PASS — adaptador serial virtual (13 testes host)","AC-011.3":"PARTIAL — transporte ldn existe, API confirmada na doc libnx/switchbrew; rede ldn real nunca testada (2 consoles)","AC-011.4":"PASS — fallback sockets existe; regra de troca registrada (so com evidencia de falha do ldn)","AC-011.5":"PASS — canal confiavel UDP (framing+CRC-16, retransmissao 10 ms, dedup, heartbeat, peer-lost 2 s, sem stall)","AC-011.6":"PASS — lockstep por frame + timeouts do jogo (harness dois processos, handshake real do DX)","AC-011.7":"PARTIAL — deteccao (BYE rapido / timeout ~2 s) e $FF validados no host; volta ao menu e save no hardware NOT VERIFIED","AC-011.8":"PARTIAL — layout 1P validado (SPEC-004 host) + teste test_presentation_2p_is_fullscreen_1p OK; no console NOT VERIFIED","AC-011.9":"NOT VERIFIED — link nao toca no save por construcao; POWER/EXCHANGE ($F1) observado mas semantica nao confirmada"},"base_commit":"baaa072","ci":"A SER PREENCHIDO apos o push: run do GitHub Actions para o commit do merge (host tests + Switch NRO). Nao afirmar CI verde antes disso.","date":"2026-12-06","evidence":"2026-12-06-2p-wireless","full_repo_suite":{"after_merge":"81 tests OK (expected failures=1), 3 runs seguidos","before_merge":"60 tests OK (baaa072)","command":"python3 tools/run_tests.py","host":"mc106475","runs":[{"duration_s":26.3,"result":"OK (expected failures=1)","tests":81},{"duration_s":23.1,"result":"OK (expected failures=1)","tests":81},{"duration_s":24.4,"result":"OK (expected failures=1)","tests":81}]},"implemented":{"adapter":"src/switch/link/serial_link.h/.c + transport.h + transport_mem.h/.c (Fase 1)","channel":"src/switch/link/link_net.h/.c + link_packet.h/.c + link_config.h","nacp":"src/switch/set_nacp_local_comm_id.py (LocalCommunicationId 0x01005444584C0000 no offset 0x30B0 do NACP; passo no CMakeLists.txt)","transports":"src/switch/link/ldn_transport.h/.c (primario, ldn:u) + socket_transport.h/.c (fallback, HELLO broadcast porta 47811 / modo direto)"},"known_risks":["Um $FF no meio de um bloco pode corromper lixo/altura do oponente (nao observado nos traces; mitigado pela retransmissao de 10 ms).","O DX alterna mestre/escravo por transfer; o transporte e agnostico a papel (testes fixam papeis so por determinismo).","Dois processos no host sao sensiveis a carga da VM (um run isolado falhou um teste sob carga na Fase 2; 3 runs seguintes verdes; retry budgets generosos).","O ldn e a parte menos testavel do projeto: nada de host/Ryujinx/1 console o valida."],"merge":{"files_merged_from_local_workspace":["src/switch/link/link_net.h","src/switch/link/link_net.c","src/switch/link/socket_transport.h","src/switch/link/socket_transport.c","src/switch/link/ldn_transport.c","src/switch/CMakeLists.txt",".github/workflows/switch.yml","tests/test_link_transport.py","tests/test_2p_protocol_trace.py","docs/PROTOCOLO-2P-DX.md","docs/LDN-TRANSPORTE.md","docs/ROADMAP.md","tests/evidence/2026-12-06-2p-ldn-transport.json","tests/evidence/2026-12-06-2p-ldn-transport.md"],"kept_from_mc106475_baaa072":["src/switch/link/serial_link.h","src/switch/link/serial_link.c"],"what":"Codigo da Fase 2 (ldn/socket/link_net generico + O_NONBLOCK) do workspace local para o repo no mc106475, sobre a base baaa072 (correcao dos testes de link-transport). Preservados: Fix A (elapsed_ms), Fix C (sync marker), Fix E (first-wins FIFO + dropped_overflow), Fix G (ack da IRQ por tentativa), Fix do nome da chave do CHECK. Reaplicados sobre o arquivo mergeado: Fix G + bloco de stats no JSON do harness. Preservado da frente Switch (outro agente): MSG_DONTWAIT -> fcntl O_NONBLOCK, guard do CMake apos project(), rename do target NRO (tetrisdx_nro), --nacp sem aspas, comentarios do workflow; sem MSG_DONTWAIT em codigo (so em comentarios explicando por que nao usar). Nao mergeado (outras frentes, fora do escopo 2P): SPEC-004/border_sample/switch-layer evidence (amostragem estrutural da borda), src/apu|cpu|game|io|ppu|save locais."},"not_validated":["Rede ldn real entre 2 Switches","Build Switch (devkitPro) deste commit — CI ainda nao rodou para ele","Partida VS completa em hardware (AC-011.11)","Volta ao menu + integridade do save apos desconexao no hardware (AC-011.7 parcial)","POWER/EXCHANGE e resultado no save de cada console (AC-011.9)"],"protocol_mapped":{"cable_unplugged":"engine congela no meio do bloco ($D219=1, tx/rx congelados); o jogo NAO detecta a queda — jogo local continua, campo do oponente congela","differs_from_1989":"handshake 0x29/0x55 -> $DD/$FE; sem magic 0x30,0x00,0x02,0x02,0x20 / 0x50 / 0x60; nonce $0A/$0B, ready $0C/$0D; sem 256 pecas compartilhadas; sem 10 linhas de lixo inicial; sem win 0x77 / loss 0xAA / 0x34 / 0x43 — fim de round via byte2 1..127 -> $C107","doc":"docs/PROTOCOLO-2P-DX.md (570 linhas)","handshake":"$DD (listening) / $FE (master; quem aperta Start primeiro); master recebe $DD -> $D217=1,$D218=1; escravo recebe $FE -> $D217=1,$D218=0; $D21B 3->4 apos handshake","in_game":"[lixo, altura, pausa] por bloco; byte1 = 0 sem mudanca, $80|altura se mudou (observado $82,$83,$85); byte0 = $ACD5 (lixo a enviar); byte2 $81 pausa / $82 ack / $83 resume","music_vs":"master A -> [$F0,0,0], escravo [$FE,0,0]; master A -> [$0E,0,0], escravo [$FF,0,0]; master B -> [$F1,0,0] (EXCHANGE)","name":"estado 6 ping [1,0,0] a cada 8 frames; recv 1 -> [4,0,0] estado 7; recv 2 -> [3,0,0] estado 2; recv 4 -> estado 7; nome como tile indices ASCII+$3F; SRAM $AB00/$AB10","no_peer":"jogo le $FF, responde $DD uma vez, $D217 fica 0, timeout 768 frames ~= 12,8 s -> link off, volta ao titulo, sem mensagem de erro","not_verified":["tabela de lixo (estatica apenas, bank 1 $430A; nenhuma limpeza de linha nos traces)","fim de round/match (bytes vitoria/derrota, condicao de vitoria, estrelas; primeiro a 3 estatico apenas, $DB2F vs 3)","sequencia de pecas compartilhada ($C0A9 reutilizado como seed/contador, nao confirmado)","musica $10/$20/$30 (so codigo); EXCHANGE ($F1/$0F); LEVEL $02/$03; byte2=1 in-game; $0D26 (possivel dead code); acessos diretos SB/SC nos banks 5/11/29/30/31"],"pre_round":"Start local -> estado 4, ping [1,0,0] a cada 8 frames; peer $01/$0F -> [4,0,0], estado 2 -> round","ready":"master [0,$0C,0], escravo [0,$0D,0] -> $AC0F=3, jogo comeca","round_sync":"master gera $C0A9 = DIV|$80 (observado $9A/$9B) e envia [$C0A9,$0A,0]; escravo responde [nonce,$0B,0] -> $AC0F=2","title_sync":"ambos enviam [1,0,0]; receber N -> responder [N+1,0,0]; timeout 32 iteracoes ~= 0,54 s -> volta ao titulo","trace_logs":"logs/2p-trace-2026-12-06/ (46 MB, 30 runs; SOMENTE no workspace local — nao commitado no repo)"},"scope":"Consolidacao das Fases 0, 1 e 2 do 2P wireless (Opcao B, docs/PLANO-2P.md) + SPEC-011","spec":"specs/SPEC-011-2p-wireless.md","strict_compile":{"command":"gcc -std=c11 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=199309L -I src/switch/link -c <link_net.c|socket_transport.c|serial_link.c|link_packet.c>","result":"OK (4 arquivos, sem warnings)"},"two_player_tests":{"breakdown":{"test_2p_protocol_trace":"20 OK","test_link_transport":"16 OK (no mc106475 a variante IPv4 roda — o loopback UDP nao e bloqueado la; na VM do Muse ela e skipped por EPERM)","test_serial_link":"13 OK"},"command":"python3 -m unittest tests.test_link_transport tests.test_serial_link tests.test_2p_protocol_trace","result":"OK","total":49}}
+{
+ "ac_status": {
+  "AC-011.1": "PASS — protocolo do DX mapeado por trace (30+ runs, docs/PROTOCOLO-2P-DX.md)",
+  "AC-011.10": "PASS — regressao 1P: 81 testes OK, 3 runs",
+  "AC-011.11": "NOT VERIFIED — partida VS completa entre 2 Switches; sem hardware disponivel; Ryujinx nao testa ldn",
+  "AC-011.2": "PASS — adaptador serial virtual (13 testes host)",
+  "AC-011.3": "PARTIAL — transporte ldn existe, API confirmada na doc libnx/switchbrew; rede ldn real nunca testada (2 consoles)",
+  "AC-011.4": "PASS — fallback sockets existe; regra de troca registrada (so com evidencia de falha do ldn)",
+  "AC-011.5": "PASS — canal confiavel UDP (framing+CRC-16, retransmissao 10 ms, dedup, heartbeat, peer-lost 2 s, sem stall)",
+  "AC-011.6": "PASS — lockstep por frame + timeouts do jogo (harness dois processos, handshake real do DX)",
+  "AC-011.7": "PARTIAL — deteccao (BYE rapido / timeout ~2 s) e $FF validados no host; volta ao menu e save no hardware NOT VERIFIED",
+  "AC-011.8": "PARTIAL — layout 1P validado (SPEC-004 host) + teste test_presentation_2p_is_fullscreen_1p OK; no console NOT VERIFIED",
+  "AC-011.9": "NOT VERIFIED — link nao toca no save por construcao; POWER/EXCHANGE ($F1) observado mas semantica nao confirmada"
+ },
+ "base_commit": "baaa072",
+ "ci": {
+  "run": 47622882924,
+  "commit": "c60ea44",
+  "conclusion": "failure (apenas o job Switch NRO; host tests verde)",
+  "generate_project": "success (12 s)",
+  "host_tests": "success — Ran 81 tests in 22.539s, OK (expected failures=1)",
+  "switch_nro": "failure — compilacao OK (incl. link_net.c, sem MSG_DONTWAIT), ELF linkado, NACP gerado com LocalCommunicationId 0x01005444584C0000; falha SOMENTE no POST_BUILD ROM-leak check inline do CMakeLists (falso positivo: procura os bytes do logo Nintendo ceed6666cc0d000b03730083000c000d no ELF — o runtime GB Recompiled embarca o logo como nintendo_logo para validar o header da ROM). Nao e codigo 2P. A reescrita do check (tools/check_rom_leak.py, 16 slices, logo excluido) existe so no workspace local, ainda sem wiring no CMakeLists — trabalho da frente Switch (outro agente), nao desta consolidacao.",
+  "url": "https://github.com/samuelcaldas/tetris-dx-switch-recomp/actions/runs/47622882924"
+ },
+ "date": "2026-12-06",
+ "evidence": "2026-12-06-2p-wireless",
+ "full_repo_suite": {
+  "after_merge": "81 tests OK (expected failures=1), 3 runs seguidos",
+  "before_merge": "60 tests OK (baaa072)",
+  "command": "python3 tools/run_tests.py",
+  "host": "mc106475",
+  "runs": [
+   {
+    "duration_s": 26.3,
+    "result": "OK (expected failures=1)",
+    "tests": 81
+   },
+   {
+    "duration_s": 23.1,
+    "result": "OK (expected failures=1)",
+    "tests": 81
+   },
+   {
+    "duration_s": 24.4,
+    "result": "OK (expected failures=1)",
+    "tests": 81
+   }
+  ]
+ },
+ "implemented": {
+  "adapter": "src/switch/link/serial_link.h/.c + transport.h + transport_mem.h/.c (Fase 1)",
+  "channel": "src/switch/link/link_net.h/.c + link_packet.h/.c + link_config.h",
+  "nacp": "src/switch/set_nacp_local_comm_id.py (LocalCommunicationId 0x01005444584C0000 no offset 0x30B0 do NACP; passo no CMakeLists.txt)",
+  "transports": "src/switch/link/ldn_transport.h/.c (primario, ldn:u) + socket_transport.h/.c (fallback, HELLO broadcast porta 47811 / modo direto)"
+ },
+ "known_risks": [
+  "Um $FF no meio de um bloco pode corromper lixo/altura do oponente (nao observado nos traces; mitigado pela retransmissao de 10 ms).",
+  "O DX alterna mestre/escravo por transfer; o transporte e agnostico a papel (testes fixam papeis so por determinismo).",
+  "Dois processos no host sao sensiveis a carga da VM (um run isolado falhou um teste sob carga na Fase 2; 3 runs seguintes verdes; retry budgets generosos).",
+  "O ldn e a parte menos testavel do projeto: nada de host/Ryujinx/1 console o valida."
+ ],
+ "merge": {
+  "files_merged_from_local_workspace": [
+   "src/switch/link/link_net.h",
+   "src/switch/link/link_net.c",
+   "src/switch/link/socket_transport.h",
+   "src/switch/link/socket_transport.c",
+   "src/switch/link/ldn_transport.c",
+   "src/switch/CMakeLists.txt",
+   ".github/workflows/switch.yml",
+   "tests/test_link_transport.py",
+   "tests/test_2p_protocol_trace.py",
+   "docs/PROTOCOLO-2P-DX.md",
+   "docs/LDN-TRANSPORTE.md",
+   "docs/ROADMAP.md",
+   "tests/evidence/2026-12-06-2p-ldn-transport.json",
+   "tests/evidence/2026-12-06-2p-ldn-transport.md"
+  ],
+  "kept_from_mc106475_baaa072": [
+   "src/switch/link/serial_link.h",
+   "src/switch/link/serial_link.c"
+  ],
+  "what": "Codigo da Fase 2 (ldn/socket/link_net generico + O_NONBLOCK) do workspace local para o repo no mc106475, sobre a base baaa072 (correcao dos testes de link-transport). Preservados: Fix A (elapsed_ms), Fix C (sync marker), Fix E (first-wins FIFO + dropped_overflow), Fix G (ack da IRQ por tentativa), Fix do nome da chave do CHECK. Reaplicados sobre o arquivo mergeado: Fix G + bloco de stats no JSON do harness. Preservado da frente Switch (outro agente): MSG_DONTWAIT -> fcntl O_NONBLOCK, guard do CMake apos project(), rename do target NRO (tetrisdx_nro), --nacp sem aspas, comentarios do workflow; sem MSG_DONTWAIT em codigo (so em comentarios explicando por que nao usar). Nao mergeado (outras frentes, fora do escopo 2P): SPEC-004/border_sample/switch-layer evidence (amostragem estrutural da borda), src/apu|cpu|game|io|ppu|save locais."
+ },
+ "not_validated": [
+  "Rede ldn real entre 2 Switches",
+  "Build Switch (devkitPro) deste commit — CI ainda nao rodou para ele",
+  "Partida VS completa em hardware (AC-011.11)",
+  "Volta ao menu + integridade do save apos desconexao no hardware (AC-011.7 parcial)",
+  "POWER/EXCHANGE e resultado no save de cada console (AC-011.9)"
+ ],
+ "protocol_mapped": {
+  "cable_unplugged": "engine congela no meio do bloco ($D219=1, tx/rx congelados); o jogo NAO detecta a queda — jogo local continua, campo do oponente congela",
+  "differs_from_1989": "handshake 0x29/0x55 -> $DD/$FE; sem magic 0x30,0x00,0x02,0x02,0x20 / 0x50 / 0x60; nonce $0A/$0B, ready $0C/$0D; sem 256 pecas compartilhadas; sem 10 linhas de lixo inicial; sem win 0x77 / loss 0xAA / 0x34 / 0x43 — fim de round via byte2 1..127 -> $C107",
+  "doc": "docs/PROTOCOLO-2P-DX.md (570 linhas)",
+  "handshake": "$DD (listening) / $FE (master; quem aperta Start primeiro); master recebe $DD -> $D217=1,$D218=1; escravo recebe $FE -> $D217=1,$D218=0; $D21B 3->4 apos handshake",
+  "in_game": "[lixo, altura, pausa] por bloco; byte1 = 0 sem mudanca, $80|altura se mudou (observado $82,$83,$85); byte0 = $ACD5 (lixo a enviar); byte2 $81 pausa / $82 ack / $83 resume",
+  "music_vs": "master A -> [$F0,0,0], escravo [$FE,0,0]; master A -> [$0E,0,0], escravo [$FF,0,0]; master B -> [$F1,0,0] (EXCHANGE)",
+  "name": "estado 6 ping [1,0,0] a cada 8 frames; recv 1 -> [4,0,0] estado 7; recv 2 -> [3,0,0] estado 2; recv 4 -> estado 7; nome como tile indices ASCII+$3F; SRAM $AB00/$AB10",
+  "no_peer": "jogo le $FF, responde $DD uma vez, $D217 fica 0, timeout 768 frames ~= 12,8 s -> link off, volta ao titulo, sem mensagem de erro",
+  "not_verified": [
+   "tabela de lixo (estatica apenas, bank 1 $430A; nenhuma limpeza de linha nos traces)",
+   "fim de round/match (bytes vitoria/derrota, condicao de vitoria, estrelas; primeiro a 3 estatico apenas, $DB2F vs 3)",
+   "sequencia de pecas compartilhada ($C0A9 reutilizado como seed/contador, nao confirmado)",
+   "musica $10/$20/$30 (so codigo); EXCHANGE ($F1/$0F); LEVEL $02/$03; byte2=1 in-game; $0D26 (possivel dead code); acessos diretos SB/SC nos banks 5/11/29/30/31"
+  ],
+  "pre_round": "Start local -> estado 4, ping [1,0,0] a cada 8 frames; peer $01/$0F -> [4,0,0], estado 2 -> round",
+  "ready": "master [0,$0C,0], escravo [0,$0D,0] -> $AC0F=3, jogo comeca",
+  "round_sync": "master gera $C0A9 = DIV|$80 (observado $9A/$9B) e envia [$C0A9,$0A,0]; escravo responde [nonce,$0B,0] -> $AC0F=2",
+  "title_sync": "ambos enviam [1,0,0]; receber N -> responder [N+1,0,0]; timeout 32 iteracoes ~= 0,54 s -> volta ao titulo",
+  "trace_logs": "logs/2p-trace-2026-12-06/ (46 MB, 30 runs; SOMENTE no workspace local — nao commitado no repo)"
+ },
+ "scope": "Consolidacao das Fases 0, 1 e 2 do 2P wireless (Opcao B, docs/PLANO-2P.md) + SPEC-011",
+ "spec": "specs/SPEC-011-2p-wireless.md",
+ "strict_compile": {
+  "command": "gcc -std=c11 -Wall -Wextra -Werror -D_POSIX_C_SOURCE=199309L -I src/switch/link -c <link_net.c|socket_transport.c|serial_link.c|link_packet.c>",
+  "result": "OK (4 arquivos, sem warnings)"
+ },
+ "two_player_tests": {
+  "breakdown": {
+   "test_2p_protocol_trace": "20 OK",
+   "test_link_transport": "16 OK (no mc106475 a variante IPv4 roda — o loopback UDP nao e bloqueado la; na VM do Muse ela e skipped por EPERM)",
+   "test_serial_link": "13 OK"
+  },
+  "command": "python3 -m unittest tests.test_link_transport tests.test_serial_link tests.test_2p_protocol_trace",
+  "result": "OK",
+  "total": 49
+ }
+}
