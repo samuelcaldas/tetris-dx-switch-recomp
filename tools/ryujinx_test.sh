@@ -184,47 +184,19 @@ do_check() {
 }
 
 # ---------------------------------------------------------------------------
-# Checagem de contaminação: o NRO não pode conter bytes da ROM original.
-# Padrões (ROM Tetris DX, SHA-256 $ROM_SHA256):
-#   A. header completo 0x100-0x14F (logo Nintendo + "TETRIS DX" + checksum)
-#   B. primeiros 256 bytes da ROM (vetores de entrada / código inicial GB)
-#   C. SHA-256 e MD5 da ROM como texto ASCII (hex) dentro do NRO
-# Nota: o título "Tetris DX" SOZINHO não é verificado: o NACP do próprio
-# NRO (homebrew) legitimately carrega o nome do jogo. O que não pode
-# aparecer é o bloco de header da ROM / bytes de código GB.
+# Checagem de contaminação: o NRO não pode conter bytes reais da ROM.
+# Delegado a tools/check_rom_leak.py (16 slices de 32 bytes de dados do
+# jogo). NÃO verificar aqui o logo Nintendo nem o SHA/MD5 ASCII: o runtime
+# do GB Recompiled embarca o logo (gbrt.c) e o rom_verify.h carrega o
+# SHA-256 em ASCII — ambos são falsos positivos (2026-12-06, o check
+# antigo abortava todo NRO limpo como CONTAMINADO). O título "TETRIS DX"
+# sozinho também não é verificado: o NACP legitimately carrega o nome.
 # ---------------------------------------------------------------------------
 check_contamination() {
     local nro="$1" out="$2"
-    python3 - "$nro" "$out" "$PROJECT_DIR/rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc" <<'PYEOF'
-import hashlib, sys
-nro_path, out_path, ROM = sys.argv[1], sys.argv[2], sys.argv[3]
-ROM_SHA256 = "d349dc93423c6abcd775d3b6a8797df715a44a42ec837afb21bf17ae43b40a9e"
-ROM_MD5 = "65973d7a1446346294f8ca9d2d1b7e66"
-data = open(nro_path, "rb").read()
-lines, failed = [], False
-def check(name, pattern):
-    global failed
-    idx = data.find(pattern)
-    if idx >= 0:
-        lines.append(f"FAIL: {name} encontrado no NRO (offset 0x{idx:x}, {len(pattern)} bytes)")
-        failed = True
-    else:
-        lines.append(f"PASS: {name} ausente do NRO")
-try:
-    rom = open(ROM, "rb").read()
-    assert hashlib.sha256(rom).hexdigest() == ROM_SHA256, "ROM de referência divergiu do hash pinado!"
-    assert len(rom) == 524288
-    check("header da ROM 0x100-0x14F (logo Nintendo + TETRIS DX)", rom[0x100:0x150])
-    check("primeiros 256 bytes da ROM (entry point GB)", rom[:256])
-    check("bytes 0x150-0x400 da ROM (código inicial GB)", rom[0x150:0x400])
-except FileNotFoundError:
-    lines.append("WARN: ROM original não encontrada em rom/original/; checagem de bytes da ROM pulada (hashes ASCII ainda verificados)")
-check("SHA-256 da ROM como texto ASCII", ROM_SHA256.encode())
-check("SHA-256 da ROM como texto ASCII (maiúsculo)", ROM_SHA256.upper().encode())
-check("MD5 da ROM como texto ASCII", ROM_MD5.encode())
-open(out_path, "w").write("\n".join(lines) + "\n")
-sys.exit(1 if failed else 0)
-PYEOF
+    python3 "$PROJECT_DIR/tools/check_rom_leak.py" \
+        --rom "$PROJECT_DIR/rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc" \
+        --binary "$nro" > "$out" 2>&1
 }
 
 # ---------------------------------------------------------------------------
@@ -277,6 +249,19 @@ run_nro() {
     # Re-verifica a cópia (a cópia é o que o emulador de fato lê).
     check_contamination "$staged_nro" "$evdir/contamination-staged.txt" \
         || log "WARN: cópia staged divergiu na checagem (ver contamination-staged.txt)"
+
+    # O jogo lê a ROM do jogador em sdmc:/switch/tetrisdx/ e verifica o
+    # SHA-256 no startup (SPEC-001) — sem ela, nem a tela-título aparece.
+    # Copia a ROM verificada para o SD emulado (sdcard/ do data-dir).
+    local rom_src="$PROJECT_DIR/rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc"
+    mkdir -p "$workdir/data/sdcard/switch/tetrisdx"
+    if [ -f "$rom_src" ]; then
+        cp "$rom_src" "$workdir/data/sdcard/switch/tetrisdx/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc"
+        chown -R "$EMU_USER:$EMU_USER" "$workdir/data/sdcard" 2>/dev/null || true
+        log "ROM do jogador copiada para o SD emulado (sdcard/switch/tetrisdx/)"
+    else
+        log "WARN: ROM não encontrada em $rom_src — o jogo vai falhar na verificação de ROM no startup"
+    fi
 
     setup_xdg_runtime
     export SDL_AUDIODRIVER=dummy
