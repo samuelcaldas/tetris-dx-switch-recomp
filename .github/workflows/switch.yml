@@ -1,0 +1,280 @@
+# Tetris DX — Switch CI (GitHub Actions)
+#
+# Builds the Switch NRO (homebrew, libnx/devkitPro) in the official
+# devkitPro container and runs the host test suite in a separate job.
+#
+# PREREQUISITE — ROM secret (TODO, must be configured by a maintainer):
+#   The build needs the player's own Tetris DX ROM to generate the C
+#   project with GB Recompiled (SPEC-001 / SPEC-010 AC-010.2). The ROM is
+#   NEVER committed to the repo (see .gitignore: rom/original/) and is
+#   NEVER uploaded as an artifact. Instead, a maintainer creates a
+#   repository secret named TETRISDX_ROM_B64 containing the base64 of
+#   their own dump:
+#       base64 -w0 "rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc"
+#   and pastes the output as the secret value (Settings -> Secrets and
+#   variables -> Actions -> New repository secret).
+#   The workflow decodes it to rom/original/..., verifies it with
+#   tools/check_rom.py (SHA-256 pinned in SPEC-001), and fails loudly if
+#   the secret is missing or the ROM does not match. Pull requests from
+#   forks cannot read repository secrets, so the switch-build job (and
+#   the ROM-gated part of host-tests) will fail on fork PRs with a clear
+#   message — that is expected, not a bug.
+#   TODO: if fork-PR builds matter, split host-tests into a ROM-free
+#   subset (unittest excluding tests/test_rom_identity.py) that can run
+#   without the secret.
+#
+# STATUS: this workflow has NEVER run (2026-12-06). Do not claim it
+# passes until a green run exists. Known first-run risks are marked
+# TODO below.
+#
+# Container pin (verified 2026-12-06 via Docker Hub API
+# https://hub.docker.com/v2/repositories/devkitpro/devkita64/tags):
+#   - Tag 20260219 is the newest published tag (pushed 2026-02-19) and
+#     currently identical to `latest` (same manifest digest).
+#   - Manifest (multi-arch index) digest:
+#     sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+#   - amd64 image digest:
+#     sha256:82575ea78651b530b2e232bb3799cfd1fe331514e053d5f724bb4b28191fb79d
+#   - Tags are date-based (YYYYMMDD); when devkitPro publishes a newer
+#     tag, bump the tag AND the digest together.
+#   - The image ships devkitA64 + switch-dev + portlibs (switch-sdl2,
+#     switch-mesa, ...) pre-installed — no dkp-pacman install in CI.
+
+name: Switch
+
+on:
+  push:
+    # No branch filter: the repo has no remote/default branch yet
+    # (2026-12-06). Tighten to branches: [ main ] once it exists.
+    paths:
+      - 'src/switch/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'specs/SPEC-010-build-libnx.md'
+      - '.github/workflows/switch.yml'
+  pull_request:
+    paths:
+      - 'src/switch/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'specs/SPEC-010-build-libnx.md'
+      - '.github/workflows/switch.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned GB Recompiled release (research/upstream/gb-recompiled):
+  # v0.1.0, https://github.com/arcanite24/gb-recompiled/releases/tag/v0.1.0
+  # Tarball SHA-256 verified locally 2026-12-06 against the copy in
+  # build/gbrecomp-release/ (gitignored). The extracted `gbrecomp`
+  # binary SHA-256 is also pinned and checked after extraction.
+  GBRECOMP_VERSION: '0.1.0'
+  GBRECOMP_TARBALL_SHA256: 'b77fbf8913a9dd770097df81e8e0f84cf2e0d9e3a44dc1a1ee4d1846c5035535'
+  GBRECOMP_BINARY_SHA256: '24b39138c711b0c00c30593df9577c5629bb70b024c762c514049b408823e55e'
+  # Pinned ROM identity (SPEC-001). Used by tools/check_rom.py and by
+  # the contamination check; never embed ROM bytes in any artifact.
+  ROM_SHA256: 'd349dc93423c6abcd775d3b6a8797df715a44a42ec837afb21bf17ae43b40a9e'
+  ROM_MD5: '65973d7a1446346294f8ca9d2d1b7e66'
+  ROM_PATH: 'rom/original/Tetris DX (World) (SGB Enhanced) (GB Compatible).gbc'
+
+jobs:
+  # ------------------------------------------------------------------
+  # Host tests: the pure/host suite (tools/run_tests.py). Needs the ROM
+  # secret because run_tests.py gates on tools/check_rom.py (SPEC-001).
+  # No container: plain ubuntu runner + python3 (stdlib only).
+  # ------------------------------------------------------------------
+  host-tests:
+    name: Host tests (tools/run_tests.py)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Same ROM secret as the Switch job (see header). Fails with a
+      # clear message if the secret was never configured.
+      - name: Restore ROM from secret (TETRISDX_ROM_B64)
+        env:
+          TETRISDX_ROM_B64: ${{ secrets.TETRISDX_ROM_B64 }}
+        run: |
+          if [ -z "$TETRISDX_ROM_B64" ]; then
+            echo "::error::Repository secret TETRISDX_ROM_B64 is not set."
+            echo "A maintainer must add it (base64 of their own Tetris DX dump)."
+            echo "See the header comment of .github/workflows/switch.yml."
+            exit 1
+          fi
+          mkdir -p rom/original
+          printf '%s' "$TETRISDX_ROM_B64" | base64 -d > "$ROM_PATH"
+          ls -l "$ROM_PATH"
+
+      - name: Verify ROM identity (SPEC-001)
+        run: python3 tools/check_rom.py "$ROM_PATH"
+
+      - name: Run host test suite
+        run: python3 tools/run_tests.py
+
+  # ------------------------------------------------------------------
+  # Switch build: regenerate the gbrecomp project from the ROM, patch
+  # it for Switch, compile with devkitA64, check the NRO for ROM
+  # contamination, and upload the NRO as a workflow artifact.
+  # ------------------------------------------------------------------
+  switch-build:
+    name: Switch NRO (devkitA64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      # Pinned by tag + manifest digest (see header comment).
+      image: devkitpro/devkita64:20260219@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # TODO (first run): confirm the image already ships cmake,
+      # python3 and make. The devkitPro images are Debian-based and
+      # normally include them, but this was never verified — if this
+      # step fails, install them here via apt-get (container runs as
+      # root) and record the versions in build/TOOLCHAIN.md.
+      - name: Check toolchain in container
+        run: |
+          echo "DEVKITPRO=$DEVKITPRO"
+          echo "DEVKITA64=$DEVKITA64"
+          aarch64-none-elf-gcc --version
+          cmake --version
+          python3 --version
+          ls "$DEVKITPRO/cmake/Switch.cmake"
+          ls "$DEVKITPRO/tools/bin/elf2nro" "$DEVKITPRO/tools/bin/nacptool"
+          # Record the installed toolchain/portlibs versions for AC-010.1
+          (dkp-pacman -Q devkitA64 libnx switch-sdl2 switch-mesa 2>/dev/null \
+            || pacman -Q devkitA64 libnx switch-sdl2 switch-mesa) \
+            | tee toolchain-versions.txt
+
+      - name: Restore ROM from secret (TETRISDX_ROM_B64)
+        env:
+          TETRISDX_ROM_B64: ${{ secrets.TETRISDX_ROM_B64 }}
+        run: |
+          if [ -z "$TETRISDX_ROM_B64" ]; then
+            echo "::error::Repository secret TETRISDX_ROM_B64 is not set."
+            echo "A maintainer must add it (base64 of their own Tetris DX dump)."
+            echo "See the header comment of .github/workflows/switch.yml."
+            exit 1
+          fi
+          mkdir -p rom/original
+          printf '%s' "$TETRISDX_ROM_B64" | base64 -d > "$ROM_PATH"
+          ls -l "$ROM_PATH"
+
+      - name: Verify ROM identity (SPEC-001)
+        run: python3 tools/check_rom.py "$ROM_PATH"
+
+      # GB Recompiled is fetched from its upstream release, never from
+      # the repo (build/gbrecomp-release/ is gitignored local scratch).
+      - name: Download GB Recompiled v0.1.0
+        run: |
+          curl -fsSL -o /tmp/gb-recompiled-linux-x64.tar.gz \
+            "https://github.com/arcanite24/gb-recompiled/releases/download/v${GBRECOMP_VERSION}/gb-recompiled-linux-x64.tar.gz"
+          echo "${GBRECOMP_TARBALL_SHA256}  /tmp/gb-recompiled-linux-x64.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/gbrecomp
+          tar -xzf /tmp/gb-recompiled-linux-x64.tar.gz -C /tmp/gbrecomp
+          echo "${GBRECOMP_BINARY_SHA256}  /tmp/gbrecomp/gbrecomp" | sha256sum -c -
+          /tmp/gbrecomp/gbrecomp --version
+
+      # Regenerates build/generated-tetrisdx-4000 from the verified ROM.
+      # --add-entry-point 4:4000 is required (SPEC-003: fallbacks 131 -> 0).
+      # This is the same generation that produced the local tree; the
+      # exact command was reconstructed from logs/gbrecomp-generate.log
+      # (output dir "build/generated-tetrisdx-4000") and the gbrecomp
+      # --help flags — TODO: confirm on first run that the regenerated
+      # tree matches the local one (same file list / metadata ROM hash).
+      - name: Generate project with gbrecomp
+        run: |
+          /tmp/gbrecomp/gbrecomp "$ROM_PATH" \
+            -o build/generated-tetrisdx-4000 \
+            --add-entry-point 4:4000
+          ls build/generated-tetrisdx-4000 | head -20
+
+      # Reproduces tools/patch_switch_project.py with default args:
+      # generated = build/generated-tetrisdx-4000, output = build/switch.
+      # Strips embedded ROM bytes from *_rom.c, injects switch_fill_rom(),
+      # swaps platform_sdl.cpp for the Switch layer, installs
+      # src/switch/CMakeLists.txt. Fails loudly if any anchor drifts.
+      - name: Patch project for Switch
+        run: python3 tools/patch_switch_project.py
+
+      # Canonical Switch build (src/switch/README.md, build/switch/CMakeLists.txt):
+      #   cmake -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake \
+      #         -S build/switch -B build/switch/build
+      #   cmake --build build/switch/build -- -j2
+      # Output: build/switch/build/tetrisdx.nro (via elf2nro + nacptool).
+      # The CMakeLists already runs a post-build ROM-leak check on the
+      # ELF (16-byte Nintendo logo prefix); the next step checks the NRO.
+      - name: Configure (devkitPro Switch.cmake)
+        run: |
+          cmake -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
+            -S build/switch -B build/switch/build \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build NRO
+        run: cmake --build build/switch/build -- -j2
+
+      - name: Show NRO
+        run: |
+          ls -l build/switch/build/tetrisdx.nro build/switch/build/tetrisdx.nacp
+          sha256sum build/switch/build/tetrisdx.nro
+
+      # Contamination check (same patterns as tools/ryujinx_test.sh,
+      # but ROM-independent: it uses only the pinned hashes and the
+      # Nintendo logo prefix bytes, so it cannot leak the ROM itself):
+      #   - 16-byte Nintendo logo prefix (ROM offset 0x104)
+      #   - SHA-256 / MD5 of the ROM as ASCII hex (either case)
+      # The title string "TETRIS DX" alone is NOT checked: the NACP
+      # legitimately carries it. Any hit fails the job.
+      - name: Check NRO for embedded ROM bytes
+        run: |
+          python3 - build/switch/build/tetrisdx.nro <<'PYEOF'
+          import sys
+          nro_path = sys.argv[1]
+          ROM_SHA256 = "d349dc93423c6abcd775d3b6a8797df715a44a42ec837afb21bf17ae43b40a9e"
+          ROM_MD5 = "65973d7a1446346294f8ca9d2d1b7e66"
+          # Nintendo logo prefix, ROM offset 0x104 (same as the CMake
+          # post-build check and tools/patch_switch_project.py).
+          LOGO_PREFIX = bytes.fromhex("ceed6666cc0d000b03730083000c000d")
+          data = open(nro_path, "rb").read()
+          failed = False
+          for name, pattern in [
+              ("Nintendo logo prefix (ROM 0x104)", LOGO_PREFIX),
+              ("ROM SHA-256 as ASCII", ROM_SHA256.encode()),
+              ("ROM SHA-256 as ASCII (upper)", ROM_SHA256.upper().encode()),
+              ("ROM MD5 as ASCII", ROM_MD5.encode()),
+          ]:
+              idx = data.find(pattern)
+              if idx >= 0:
+                  print(f"FAIL: {name} found in NRO at offset 0x{idx:x}")
+                  failed = True
+              else:
+                  print(f"PASS: {name} absent from NRO")
+          sys.exit(1 if failed else 0)
+          PYEOF
+
+      # The NRO contains NO ROM bytes (checked above): the game reads the
+      # player's ROM from sdmc:/switch/tetrisdx/ at startup and verifies
+      # it (SPEC-001). Only the NRO + the patch manifest are published.
+      - name: Upload NRO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tetrisdx-nro
+          path: |
+            build/switch/build/tetrisdx.nro
+            build/switch/PATCH_MANIFEST.json
+            toolchain-versions.txt
+          retention-days: 30
+          if-no-files-found: error
