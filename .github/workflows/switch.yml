@@ -51,6 +51,15 @@
 # runs fine on ubuntu-latest). Fixed by splitting generation out of
 # the container into a `generate` job on ubuntu-latest that uploads
 # the generated tree as an artifact; `switch-build` downloads it.
+# Fourth run (47614209807, commit 0a29886): `generate` went GREEN,
+# patch passed, but switch-build failed at "Configure": the
+# devkitPro Switch.cmake toolchain file never defines a `SWITCH`
+# variable (it sets CMAKE_SYSTEM_NAME=NintendoSwitch and the
+# platform file sets NINTENDO_SWITCH), while
+# src/switch/CMakeLists.txt guards on `if(NOT SWITCH)`. Fixed here
+# by passing -DSWITCH=TRUE at configure time; the proper fix is
+# to change the guard in CMakeLists.txt to NINTENDO_SWITCH /
+# CMAKE_SYSTEM_NAME (out of scope for this CI-only change).
 # Do not claim CI passes until a green run exists. Known first-run
 # risks are marked TODO below.
 #
@@ -343,11 +352,20 @@ jobs:
       # Output: build/switch/build/tetrisdx.nro (via elf2nro + nacptool).
       # The CMakeLists already runs a post-build ROM-leak check on the
       # ELF (16-byte Nintendo logo prefix); the next step checks the NRO.
+      # -DSWITCH=TRUE: the devkitPro Switch.cmake toolchain file never
+      # defines a SWITCH variable (it sets CMAKE_SYSTEM_NAME to
+      # NintendoSwitch; the platform file sets NINTENDO_SWITCH), but
+      # src/switch/CMakeLists.txt guards on `if(NOT SWITCH)` (run
+      # 47614209807). The toolchain file is genuinely in use, so
+      # defining the variable satisfies the guard. Proper fix: change
+      # the guard in CMakeLists.txt to NINTENDO_SWITCH /
+      # CMAKE_SYSTEM_NAME (out of scope for this CI-only change).
       - name: Configure (devkitPro Switch.cmake)
         run: |
           cmake -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
             -S build/switch -B build/switch/build \
-            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSWITCH=TRUE
 
       - name: Build NRO
         run: cmake --build build/switch/build -- -j2
