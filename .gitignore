@@ -1,0 +1,25 @@
+# ROM, saves and generated artifacts — NEVER committed.
+# Whoever builds supplies their own verified Tetris DX ROM (SPEC-001).
+rom/original/
+rom/verified/*.gbc
+rom/verified/*.sav
+*.sav
+build/
+*.nro
+*.nsp
+*.elf
+
+# Local-only reference material and test environment binaries.
+research/
+logs/
+tools/ryujinx/
+tetrisdx-profiles/
+
+# Binary evidence frames (hashes and JSON/Markdown evidence are kept).
+*.ppm
+
+# Python / editor artefacts.
+__pycache__/
+*.pyc
+.venv/
+imgui.ini
