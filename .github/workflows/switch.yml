@@ -42,9 +42,17 @@
 # before the tests), and the 2P link-transport tests
 # (TestLinkTransportSocketsTwoProcesses + TestLinkTransportHost
 # setUpClass) fail identically on a local run — pre-existing
-# code/test issue in src/switch/link, NOT fixed here. Do not claim CI
-# passes until a green run exists. Known first-run risks are marked
-# TODO below.
+# code/test issue in src/switch/link, NOT fixed here. Third run
+# (47614014284, commit 71f56ec): host-tests improved to 53 tests with
+# only those same link-transport failures left (failures=4, errors=1),
+# but switch-build failed again at "Download GB Recompiled": the
+# gbrecomp 0.1.0 binary needs GLIBC_2.38 / GLIBCXX_3.4.32, which the
+# devkita64 container's older Debian does NOT provide (the binary
+# runs fine on ubuntu-latest). Fixed by splitting generation out of
+# the container into a `generate` job on ubuntu-latest that uploads
+# the generated tree as an artifact; `switch-build` downloads it.
+# Do not claim CI passes until a green run exists. Known first-run
+# risks are marked TODO below.
 #
 # Container pin (verified 2026-12-06 via Docker Hub API
 # https://hub.docker.com/v2/repositories/devkitpro/devkita64/tags):
@@ -180,14 +188,85 @@ jobs:
         run: python3 tools/run_tests.py
 
   # ------------------------------------------------------------------
-  # Switch build: regenerate the gbrecomp project from the ROM, patch
-  # it for Switch, compile with devkitA64, check the NRO for ROM
+  # Generate: regenerate the gbrecomp project from the ROM on
+  # ubuntu-latest and upload it as an artifact. This MUST run on the
+  # host runner, not in the devkita64 container: the gbrecomp 0.1.0
+  # binary needs GLIBC_2.38 / GLIBCXX_3.4.32, which the container's
+  # older Debian does not provide (run 47614014284).
+  # ------------------------------------------------------------------
+  generate:
+    name: Generate project (gbrecomp)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Restore ROM from secrets (TETRISDX_ROM_GZ_B64_01..04)
+        env:
+          TETRISDX_ROM_GZ_B64_01: ${{ secrets.TETRISDX_ROM_GZ_B64_01 }}
+          TETRISDX_ROM_GZ_B64_02: ${{ secrets.TETRISDX_ROM_GZ_B64_02 }}
+          TETRISDX_ROM_GZ_B64_03: ${{ secrets.TETRISDX_ROM_GZ_B64_03 }}
+          TETRISDX_ROM_GZ_B64_04: ${{ secrets.TETRISDX_ROM_GZ_B64_04 }}
+        run: |
+          if [ -z "$TETRISDX_ROM_GZ_B64_01" ] || [ -z "$TETRISDX_ROM_GZ_B64_02" ] || [ -z "$TETRISDX_ROM_GZ_B64_03" ] || [ -z "$TETRISDX_ROM_GZ_B64_04" ]; then
+            echo "::error::Repository secrets TETRISDX_ROM_GZ_B64_01..04 are not all set."
+            echo "A maintainer must add them (gzip+base64 of their own Tetris DX dump, split in 4)."
+            echo "See the header comment of .github/workflows/switch.yml."
+            exit 1
+          fi
+          mkdir -p rom/original
+          printf '%s' "$TETRISDX_ROM_GZ_B64_01$TETRISDX_ROM_GZ_B64_02$TETRISDX_ROM_GZ_B64_03$TETRISDX_ROM_GZ_B64_04" \
+            | base64 -d | gzip -d > "$ROM_PATH"
+          ls -l "$ROM_PATH"
+
+      - name: Verify ROM identity (SPEC-001)
+        run: python3 tools/check_rom.py "$ROM_PATH"
+
+      # GB Recompiled is fetched from its upstream release, never from
+      # the repo (build/gbrecomp-release/ is gitignored local scratch).
+      # Tarball layout: gb-recompiled-linux/gbrecomp (see env comment).
+      - name: Download GB Recompiled v0.1.0
+        run: |
+          curl -fsSL -o /tmp/gb-recompiled-linux-x64.tar.gz \
+            "https://github.com/arcanite24/gb-recompiled/releases/download/v${GBRECOMP_VERSION}/gb-recompiled-linux-x64.tar.gz"
+          echo "${GBRECOMP_TARBALL_SHA256}  /tmp/gb-recompiled-linux-x64.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/gbrecomp
+          tar -xzf /tmp/gb-recompiled-linux-x64.tar.gz -C /tmp/gbrecomp
+          echo "${GBRECOMP_BINARY_SHA256}  /tmp/gbrecomp/gb-recompiled-linux/gbrecomp" | sha256sum -c -
+          /tmp/gbrecomp/gb-recompiled-linux/gbrecomp --version
+
+      # --add-entry-point 4:4000 is required (SPEC-003: fallbacks 131 -> 0).
+      # This is the same generation that produced the local tree; the
+      # exact command was reconstructed from logs/gbrecomp-generate.log
+      # (output dir "build/generated-tetrisdx-4000") and the gbrecomp
+      # --help flags — TODO: confirm on first run that the regenerated
+      # tree matches the local one (same file list / metadata ROM hash).
+      - name: Generate project with gbrecomp
+        run: |
+          /tmp/gbrecomp/gb-recompiled-linux/gbrecomp "$ROM_PATH" \
+            -o build/generated-tetrisdx-4000 \
+            --add-entry-point 4:4000
+          ls build/generated-tetrisdx-4000 | head -20
+
+      - name: Upload generated project
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-tetrisdx-4000
+          path: build/generated-tetrisdx-4000
+          retention-days: 1
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------
+  # Switch build: patch the generated project (from the `generate`
+  # job) for Switch, compile with devkitA64, check the NRO for ROM
   # contamination, and upload the NRO as a workflow artifact.
   # ------------------------------------------------------------------
   switch-build:
     name: Switch NRO (devkitA64)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    needs: generate
     container:
       # Pinned by tag + manifest digest (see header comment).
       image: devkitpro/devkita64:20260219@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
@@ -201,6 +280,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Download generated project
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-tetrisdx-4000
+          path: build/generated-tetrisdx-4000
 
       # TODO (first run): confirm the image already ships cmake,
       # python3 and make. The devkitPro images are Debian-based and
@@ -242,32 +327,6 @@ jobs:
 
       - name: Verify ROM identity (SPEC-001)
         run: python3 tools/check_rom.py "$ROM_PATH"
-
-      # GB Recompiled is fetched from its upstream release, never from
-      # the repo (build/gbrecomp-release/ is gitignored local scratch).
-      - name: Download GB Recompiled v0.1.0
-        run: |
-          curl -fsSL -o /tmp/gb-recompiled-linux-x64.tar.gz \
-            "https://github.com/arcanite24/gb-recompiled/releases/download/v${GBRECOMP_VERSION}/gb-recompiled-linux-x64.tar.gz"
-          echo "${GBRECOMP_TARBALL_SHA256}  /tmp/gb-recompiled-linux-x64.tar.gz" | sha256sum -c -
-          mkdir -p /tmp/gbrecomp
-          tar -xzf /tmp/gb-recompiled-linux-x64.tar.gz -C /tmp/gbrecomp
-          echo "${GBRECOMP_BINARY_SHA256}  /tmp/gbrecomp/gb-recompiled-linux/gbrecomp" | sha256sum -c -
-          /tmp/gbrecomp/gb-recompiled-linux/gbrecomp --version
-
-      # Regenerates build/generated-tetrisdx-4000 from the verified ROM.
-      # --add-entry-point 4:4000 is required (SPEC-003: fallbacks 131 -> 0).
-      # This is the same generation that produced the local tree; the
-      # exact command was reconstructed from logs/gbrecomp-generate.log
-      # (output dir "build/generated-tetrisdx-4000") and the gbrecomp
-      # --help flags — TODO: confirm on first run that the regenerated
-      # tree matches the local one (same file list / metadata ROM hash).
-      - name: Generate project with gbrecomp
-        run: |
-          /tmp/gbrecomp/gb-recompiled-linux/gbrecomp "$ROM_PATH" \
-            -o build/generated-tetrisdx-4000 \
-            --add-entry-point 4:4000
-          ls build/generated-tetrisdx-4000 | head -20
 
       # Reproduces tools/patch_switch_project.py with default args:
       # generated = build/generated-tetrisdx-4000, output = build/switch.
